@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>KaiŹen. Design and engineering, improved daily</title>
-<meta name="description" content="KaiŹen designs and builds brands, websites and products, then keeps improving them. Every image on this site is made of one kind of particle, rearranged.">
-<meta name="theme-color" content="#cbcbca">
+<meta name="description" content="KaiŹen designs and builds brands, websites and products, then keeps improving them. A short film you scroll through, in which every picture is made of one kind of particle.">
+<meta name="theme-color" content="#0b0b0c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23141414'/%3E%3Cpath d='M9 13h14v2.6L13.4 25H23v2.6H8.6V25l9.6-9.4H9z' fill='%23fff'/%3E%3Cpath d='M15 10l3.6-6h3.8L17.6 10z' fill='%23E8391D'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
@@ -27,28 +27,28 @@
 <nav id="index" aria-label="Sections"></nav>
 <p id="call" aria-hidden="true"><b></b><span></span></p>
 <div id="dock">
-  <div class="steer"><button type="button" id="prev" aria-label="Previous section">↑</button><button type="button" id="next" aria-label="Next section">↓</button><p id="where"><b>KaiŹen</b><span>Day 0 of 365</span></p></div>
+  <div class="steer"><button type="button" id="prev" aria-label="Previous scene">↑</button><button type="button" id="next" aria-label="Next scene">↓</button><p id="where"><b>KaiŹen</b><span>Day 0 of 365</span></p><button type="button" class="play" data-play="Play" aria-pressed="false"><span>Play</span></button></div>
   <a class="btn solid" href="#start"><span>Start a project <s>↗</s></span></a>
 </div>
 <p id="load" role="status">Arranging particles</p>
+<div id="shade" aria-hidden="true"></div>
+<div id="bars" aria-hidden="true"><i></i><i></i></div>
+<p id="sub" aria-hidden="true"><small></small><span></span></p>
 
 <!-- every section below is a slab on the runway. Without WebGL it is an ordinary page. -->
 <main id="stage">
   <section class="stop poster" id="top">
     <h1 data-ink="hero"><span class="q">Your website was<br>finished the day<br>it launched.</span><br>Ours never are.</h1>
     <div class="hero-copy">
-      <p>Most sites are at their best on launch day, then slowly get worse.</p>
-      <p><strong>Ours start small and get better every week.</strong> KaiŹen designs and builds brands, websites and products, and stays to improve them.</p>
-      <p class="hint"><i></i>Scroll to take off</p>
+      <p><strong>This is a story about one percent.</strong> It takes 365 days, or a few minutes of scrolling.</p>
+      <p>KaiŹen designs and builds brands, websites and products, and stays to improve them.</p>
+      <p class="hero-go"><button type="button" class="btn" data-play="Play the film" aria-pressed="false"><span>Play the film</span></button><span class="hint"><i></i>or scroll</span></p>
     </div>
-    <dl class="stats">
-      <div><dt>1%</dt><dd>Better every day</dd></div>
-      <div><dt>365</dt><dd>Days in a row</dd></div>
-      <div><dt>37.8×</dt><dd>Where that lands</dd></div>
-    </dl>
+    <p class="tale"><span>There was once a thing that was finished.</span> <span>It was admired. It was put on a shelf. Nobody touched it again.</span> <span>Then, one night, a small piece came loose.</span></p>
   </section>
 
   <section class="stop" id="method">
+    <p class="tale"><span data-way>It was one percent of the whole. It started walking.</span> <span>It met others who had each moved a little.</span> <span>None of them was strong. Together, they needed no nails.</span></p>
     <h2 data-ink="in">Big redesigns feel like progress.</h2>
     <p class="lead">They ship late, reset what was working and start ageing the next morning.</p>
     <p class="lead"><b>Kaizen is the opposite habit.</b> Change one small thing, see what it does, keep what helps. It looks like nothing, until you do the sum.</p>
@@ -56,6 +56,7 @@
   </section>
 
   <section class="stop" id="curve">
+    <p class="tale"><span data-way>Weeks went by. Nothing seemed to happen.</span> <span>So it kept a rib for every day.</span> <span>And quietly, the days began to add up.</span></p>
     <h2 data-ink="in">One percent a day,<br><span class="q">for a year.</span></h2>
     <p class="count"><b data-times>37.78×</b><span data-day>Day 365 of 365</span></p>
     <div class="bar" aria-hidden="true"></div>
@@ -64,6 +65,7 @@
   </section>
 
   <section class="stop" id="services">
+    <p class="tale"><span data-way>By summer, it had found teachers.</span> <span>The fox gave it a face.</span> <span>The drum taught it to answer.</span> <span>The clock taught it to keep time.</span> <span>The dragon taught it to move.</span> <span>The garden taught it to begin again, every morning.</span></p>
     <h2 data-ink="in">Five things we make,<br><span class="q">and keep making better.</span></h2>
     <ul class="rows" id="rows">
           <li><button type="button" data-shape="kitsune"><span>Brand identity</span><i>A face people remember</i></button><p>Name, mark, type, colour and the rules that hold them together. Drawn once, then refined in use.</p></li>
@@ -75,27 +77,31 @@
   </section>
 
   <section class="stop" id="arrive">
-    <p class="kicker">Three principles</p>
+    <p class="tale"><span data-way>The next teacher did not say much.</span> <span>“Arrive,” said the swordsman.</span> <span>“Once. All the way.”</span></p>
+    <p class="kicker">First principle</p>
     <h2 data-ink="in">Arrive</h2>
     <p class="lead">In iai, the sword is drawn and the matter settled in one movement. A first visit works the same way: what loads, what it says, where the eye goes.</p>
     <ul class="chips"><li>First load</li><li>First sentence</li><li>First click</li></ul>
   </section>
 
   <section class="stop inky" id="momentum">
-    <p class="kicker">Three principles</p>
+    <p class="tale"><span data-way>After that, it did not walk.</span> <span>Every week, a little faster.</span> <span>Never in a hurry. Always on time.</span></p>
+    <p class="kicker">Second principle</p>
     <h2 data-ink="in">Build momentum</h2>
     <p class="lead">A release every week beats a launch every year. The bullet train was not one invention. It is sixty years of small corrections, running on time.</p>
     <ul class="chips"><li>Weekly releases</li><li>Small batches</li><li>No big bang</li></ul>
   </section>
 
   <section class="stop" id="longview">
-    <p class="kicker">Three principles</p>
+    <p class="tale"><span data-way>Then the weather turned.</span> <span>The ground shook. Every floor moved.</span> <span>And nothing fell.</span></p>
+    <p class="kicker">Third principle</p>
     <h2 data-ink="in">Take the long view</h2>
     <p class="lead">A pagoda’s storeys are stacked, not bolted, so each one can move when the ground does. Build a product that way and it can stand for a very long time.</p>
     <ul class="chips"><li>Year two</li><li>Year five</li><li>Still sharp</li></ul>
   </section>
 
   <section class="stop" id="promise">
+    <p class="tale"><span data-way>It could have gone on alone.</span> <span>It tied itself to someone instead.</span> <span>That made it slower for a day, and stronger for good.</span></p>
     <h2 data-ink="in"><span class="q">We don’t hand over a finished site and disappear.</span></h2>
     <p class="lead">We ship the first version early, watch how people really use it, and make it <b>a little better every week.</b></p>
     <div class="marquee" aria-label="Words we work by: gemba, muda, hansei, kanban, poka-yoke, mura"><div aria-hidden="true">
@@ -103,6 +109,7 @@
   </section>
 
   <section class="stop inky" id="steps">
+    <p class="tale"><span data-way>Winter came. It tried something hard.</span> <span>It missed. It missed again.</span> <span>So it started with the easy cup.</span></p>
     <h2 data-ink="in">Big cup, small cup, spike.</h2>
     <p>Nobody lands a kendama on its spike the first time. You start with the easy cup and earn the hard one.</p>
     <ol class="rows" id="stepRows">
@@ -113,6 +120,7 @@
   </section>
 
   <section class="stop" id="questions">
+    <p class="tale"><span data-way>Late in the year, a light was on.</span> <span>Somebody had been waiting all this time.</span> <span>Waiting to be asked.</span></p>
     <h2 data-ink="in">Worth asking before you start.</h2>
     <div class="tabs" role="tablist" aria-label="Question topics"><button role="tab" id="t0" aria-controls="p0" aria-selected="true">General</button><span>/</span><button role="tab" id="t1" aria-controls="p1" aria-selected="false" tabindex="-1">Process</button><span>/</span><button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">This website</button></div>
         <div class="panel" role="tabpanel" id="p0" aria-labelledby="t0">
@@ -127,12 +135,13 @@
         </div>
         <div class="panel" role="tabpanel" id="p2" aria-labelledby="t2" hidden>
           <details open><summary>Is everything here really particles?</summary><p>Every picture is, and every headline is set in them before it settles. One field of <b data-count></b> particles takes each form in turn, and the lamps, parasols and gates beside the road are made of the same bead. There are no images or video files on this site.</p></details>
-          <details><summary>Does it work without the motion?</summary><p>Yes. If your device asks for reduced motion, the runway stops moving and each section simply appears. Without WebGL you get the same words as plain text.</p></details>
+          <details><summary>Does it work without the motion?</summary><p>Yes. If your device asks for reduced motion, the film becomes a set of still scenes with the same words. Without WebGL you get the same words as plain text.</p></details>
           <details><summary>Will it slow my computer down?</summary><p>It watches its own frame rate and uses fewer particles when a device needs that.</p></details>
         </div>
   </section>
 
   <section class="screen" id="start">
+    <p class="tale"><span data-way>It looked back, and every day was written down.</span></p>
     <h2 class="wall-line">So let’s begin with one percent.</h2>
     <div class="final-cta" id="finalCta">
       <p class="big" data-ink="cta">What’s the first thing<br>you would improve?</p>
@@ -142,6 +151,7 @@
   </section>
 
   <footer class="stop inky" id="footer">
+    <p class="tale"><span data-way>Day 365. The same pieces. A better whole.</span> <span>You can still find it. It is the red mark above the Z.</span></p>
     <div><h3>Explore</h3><a href="#top">Back to the top</a><a href="#method">Method</a><a href="#services">Services</a><a href="#principles">Principles</a><a href="#questions">Questions</a></div>
     <div><h3>Contact</h3><a data-mail data-mail-text href="#"></a><h3>Your time</h3><p id="clock"></p></div>
     <div><h3>Philosophy</h3><p>Nothing here is thrown away. The particles that drew the helmet also drew the dragon, the pagoda and the name behind this slab. You keep what you have and arrange it better.</p><p class="small"><span id="visits">0</span> forms made this visit, 0 particles added</p></div>

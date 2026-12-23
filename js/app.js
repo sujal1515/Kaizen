@@ -1,5 +1,6 @@
-/* KaiŹen — director. Reads the scroll position, drives along the runway, stands each slab up to be
-   read when it arrives, and decides which form the particle field takes beside it. */
+/* KaiŹen — director. The page is a film you scroll through: one small red bead comes loose from a finished
+   thing and travels a road for 365 days. Scrolling moves the film; every scene is shot from its own
+   angles, then the camera settles and a slab rises out of the road to be read. */
 (function () {
   'use strict';
   const workerURL = () => URL.createObjectURL(new Blob([`const K=(${window.KZShapes})();onmessage=e=>{const{name,n,masks}=e.data;const r=K.build(name.split(':')[0],n,masks);postMessage({name,r},[r.pos.buffer,r.nrm.buffer,r.col.buffer])};postMessage(0)`], { type: 'text/javascript' }));
@@ -19,25 +20,79 @@
   const INKD = [.105, .10, .11], INKL = [.945, .935, .91];
   const LAYERS = ['kabuto', 'kumiko', 'ogi', 'kitsune', 'taiko', 'karakuri', 'ryu', 'garden', 'katana', 'shinkansen', 'pagoda', 'mizuhiki', 'kendama', 'maneki', 'wordmark', 'sun', 'wall'];
 
-  /* The runway, stop by stop. road: colour of the stretch · light: is it dark enough for white paint?
-     mat: pattern carved into it (see relief() in engine.js), gloss, metal inlay, depth of the carving
-     hold: how many screens of scrolling the slab stays up to be read · side: where the slab stands */
+  /* The film, scene by scene.
+     film, read: how many screens of scrolling go to the pictures and to the words · fly: how the camera travels there
+     shots: [from, to, cut?, camera]. The camera circles the form: az, el in degrees (0,0 is straight in front, at its height),
+     r: how tall the picture is, in heights of the form (1 fills it), z: lens (small is wide), aim: look higher or lower,
+     tx, ty: push it off centre, roll. Two numbers are a move from one to the other. Shot n carries line n of the tale in index.html.
+     road, light, mat: colour of the stretch, white paint?, and [pattern, gloss, inlay, depth] of its carving */
   const STOPS = [
-    { id: 'top', name: 'KaiŹen', word: 'KaiŹen', road: 0xCBCBCA, light: 0, mat: [0, .55, 0, .8], form: 'kabuto', hold: 2.5, side: 'poster' },
-    { id: 'method', name: 'Method', word: 'Method', road: 0xD8331A, light: 1, mat: [1, .72, 1, 1], form: 'kumiko', hold: .8, side: 'L' },
-    { id: 'curve', name: 'The sum', word: 'The sum', road: 0x26262B, light: 1, mat: [2, .85, 1, 1], form: 'ogi', hold: 2, side: 'L' },
-    { id: 'services', name: 'Services', word: 'Services', road: 0x4E2C78, light: 1, mat: [6, .70, .9, 1], form: 'kitsune', hold: 2.6, side: 'R' },
-    { id: 'arrive', name: 'Arrive', word: 'Arrive', road: 0x0F5141, light: 1, mat: [4, .75, 1, 1], form: 'katana', hold: 1.1, side: 'L' },
-    { id: 'momentum', name: 'Momentum', word: 'Momentum', road: 0xE9DEC4, light: 0, mat: [5, .45, 0, 1.25], form: 'shinkansen', hold: .8, side: 'R' },
-    { id: 'longview', name: 'Long view', word: 'Long view', road: 0x1B4288, light: 1, mat: [3, .82, .9, 1.1], form: 'pagoda', hold: .9, side: 'L' },
-    { id: 'promise', name: 'Promise', word: 'Promise', road: 0xE9AE3F, light: 0, mat: [9, .55, 0, 1.1], form: 'mizuhiki', hold: .8, side: 'R' },
-    { id: 'steps', name: 'Steps', word: 'Steps', road: 0xF1EFE9, light: 0, mat: [7, .50, 0, .8], form: 'kendama', hold: 2.4, side: 'L' },
-    { id: 'questions', name: 'Questions', word: 'Questions', road: 0xB9BBBE, light: 0, mat: [8, .45, 0, 1.1], form: 'maneki', hold: .8, side: 'R' },
-    { id: 'start', name: 'Start', word: '', road: 0xFCFCFB, light: 0, mat: [0, .3, 0, .3], form: 'wall', hold: 4.6, side: 'screen' },
-    { id: 'footer', name: 'The end', word: '', road: 0x1B1B1F, light: 1, mat: [8, .85, .5, 1], form: 'wordmark', hold: .3, side: 'wide' }
+    { id: 'top', name: 'KaiŹen', word: 'KaiŹen', road: 0xCBCBCA, light: 0, mat: [0, .55, 0, .8], form: 'kabuto', side: 'poster', film: 4.2, read: 0, shots: [
+      [0, .22, 0, { az: [-30, -25], el: [3, 5], r: [1.50, 1.38], z: .62, tx: -.215, ap: 5 }],
+      [.22, .47, 1, { az: [16, -10], el: [1, 4], r: [.56, .44], z: .9, aim: -.02 }],
+      [.47, .74, 1, { az: [-64, 34], el: [10, 20], r: [1.75, 1.95], z: .75, roll: [-4, 3] }],
+      [.74, 1, 1, { az: [-24, 8], el: [58, 34], r: [1.55, 1.9], z: .7 }]] },
+    { id: 'method', name: 'Method', word: 'Method', road: 0xD8331A, light: 1, mat: [1, .72, 1, 1], form: 'kumiko', side: 'L', film: 1.8, read: .8, fly: 'low', shots: [
+      [0, .46, 0, { az: [-52, -30], el: [5, 9], r: [.70, .62], z: .8 }],
+      [.46, 1, 0, { az: [-30, 18], el: [9, 12], r: [.62, 1.3], z: .8 }]] },
+    { id: 'curve', name: 'The sum', word: 'The sum', road: 0x26262B, light: 1, mat: [2, .85, 1, 1], form: 'ogi', side: 'L', film: 1.9, read: 1.3, fly: 'crane', shots: [
+      [0, .48, 1, { az: [58, 26], el: [6, 12], r: [.50, .66], z: .8, roll: [6, 0] }],
+      [.48, 1, 0, { az: [26, -8], el: [12, 24], r: [.66, 1.35], z: .8 }]] },
+    { id: 'services', name: 'Services', word: 'Services', road: 0x4E2C78, light: 1, mat: [6, .70, .9, 1], form: 'kitsune', side: 'R', film: 4.4, read: 1.8, settle: .91, fly: 'side', shots: [
+      [0, .18, 1, { az: [-14, 6], el: [0, 3], r: [.74, .58], z: .9, aim: .06 }],
+      [.18, .36, 1, { az: [-58, -34], el: [6, 12], r: [1.05, .92], z: .7, roll: [-5, -2] }],
+      [.36, .54, 1, { az: [34, 14], el: [3, 5], r: [.50, .62], z: .8 }],
+      [.54, .72, 1, { az: [-26, 30], el: [2, 10], r: [1.42, 1.30], z: .55, aim: -.16, roll: [5, -4] }],
+      [.72, 1, 1, { az: [-34, 0], el: [74, 46], r: [1.05, 1.25], z: .9 }]] },
+    { id: 'arrive', name: 'Arrive', word: 'Arrive', road: 0x0F5141, light: 1, mat: [4, .75, 1, 1], form: 'katana', side: 'L', film: 1.9, read: .8, fly: 'low', shots: [
+      [0, .42, 1, { az: [-46, -36], el: [4, 6], r: [.66, .60], z: .9, roll: [-6, -3] }],
+      [.42, 1, 1, { az: [14, 0], el: [5, 9], r: [1.05, 1.10], z: [.40, 1.3] }]] },
+    { id: 'momentum', name: 'Momentum', word: 'Momentum', road: 0xE9DEC4, light: 0, mat: [5, .45, 0, 1.25], form: 'shinkansen', side: 'R', film: 1.8, read: .8, fly: 'fast', shots: [
+      [0, .5, 1, { az: [-6, -16], el: [2, 4], r: [.80, .95], z: .45, roll: [-7, -3] }],
+      [.5, 1, 1, { az: [-62, -40], el: [7, 14], r: [1.05, 1.3], z: .8 }]] },
+    { id: 'longview', name: 'Long view', word: 'Long view', road: 0x1B4288, light: 1, mat: [3, .82, .9, 1.1], form: 'pagoda', side: 'L', film: 2.2, read: .8, fly: 'side', shots: [
+      [0, .46, 1, { az: [26, 16], el: [2, 3], r: [1.12, 1.02], z: .42, roll: [5, 2] }],
+      [.46, 1, 1, { az: [58, -6], el: [38, 20], r: [1.35, 1.3], z: .8 }]] },
+    { id: 'promise', name: 'Promise', word: 'Promise', road: 0xE9AE3F, light: 0, mat: [9, .55, 0, 1.1], form: 'mizuhiki', side: 'R', film: 1.8, read: .8, fly: 'crane', shots: [
+      [0, .5, 0, { az: [-50, -22], el: [9, 5], r: [.62, .56], z: .8, roll: [4, 0] }],
+      [.5, 1, 0, { az: [-22, 16], el: [5, 14], r: [.56, 1.3], z: .8 }]] },
+    { id: 'steps', name: 'Steps', word: 'Steps', road: 0xF1EFE9, light: 0, mat: [7, .50, 0, .8], form: 'kendama', side: 'L', film: 1.9, read: 1.7, fly: 'low', shots: [
+      [0, .5, 1, { az: [-30, 26], el: [66, 48], r: [.90, 1.0], z: .8 }],
+      [.5, 1, 1, { az: [34, 4], el: [3, 8], r: [.85, 1.25], z: .6 }]] },
+    { id: 'questions', name: 'Questions', word: 'Questions', road: 0xB9BBBE, light: 0, mat: [8, .45, 0, 1.1], form: 'maneki', side: 'R', film: 1.8, read: .8, fly: 'side', shots: [
+      [0, .5, 0, { az: [-8, -4], el: [4, 4], r: [2.5, 1.35], z: .8 }],
+      [.5, 1, 1, { az: [30, 12], el: [6, 9], r: [.52, .72], z: .9, aim: .26 }]] },
+    { id: 'start', name: 'Start', word: '', road: 0xFCFCFB, light: 0, mat: [0, .3, 0, .3], form: 'wall', side: 'screen', film: 0, read: 4.6, fly: 'crane' },
+    { id: 'footer', name: 'The end', word: '', road: 0x1B1B1F, light: 1, mat: [8, .85, .5, 1], form: 'wordmark', side: 'wide', film: 1.5, read: .3, fly: 'low', shots: [
+      [0, 1, 0, { az: [-44, 0], el: [3, 9], r: [.72, 1.15], z: .7 }]] }
   ];
+  /* A year of light. fog: horizon · top: overhead · sun: colour of the disc and its glow · key, amb: how it falls on things
+     disc: where it hangs (degrees from straight ahead, height) and how big · stars · air: what is drifting past */
+  const hx = (h, k) => rgb(h).map(v => v * (k || 1));
+  const MOODS = [
+    { fog: hx(0xA8402C), top: hx(0x0D0F2C), sun: hx(0xFF4A28, 1.05), key: [1.16, .98, .84], amb: [.86, .84, 1.06], rim: [.75, .22, .10], disc: [44, 15, .235], stars: .7, air: 'ember' },
+    { fog: hx(0xD98F88), top: hx(0x2B2E63), sun: hx(0xFFC2A0), key: [1.16, 1.02, .93], amb: [.98, .92, 1.04], rim: [.45, .22, .22], disc: [18, 9, .09], stars: .15, air: 'petal' },
+    { fog: hx(0xC8955A), top: hx(0x23496B), sun: hx(0xFFD48A, .85), key: [1.18, 1.05, .86], amb: [.94, .96, 1.04], rim: [.42, .30, .14], disc: [-24, 16, .07], stars: 0, air: 'dust' },
+    { fog: hx(0x863C6E), top: hx(0x120C33), sun: hx(0xFFB3D0), key: [1.12, .98, 1.0], amb: [.92, .86, 1.12], rim: [.40, .16, .42], disc: [22, 13, .10], stars: .55, air: 'firefly' },
+    { fog: hx(0x3A8879), top: hx(0x05201F), sun: hx(0xD9FFE4), key: [1.08, 1.08, .96], amb: [.86, .98, 1.0], rim: [.16, .40, .32], disc: [-16, 17, .13], stars: .35, air: 'leaf' },
+    { fog: hx(0xD2AE7C), top: hx(0x2F6E9C), sun: hx(0xFFE3A0, .92), key: [1.20, 1.10, .94], amb: [1.0, 1.0, 1.04], rim: [.30, .26, .18], disc: [-26, 17, 0], stars: 0, air: 'speed' },
+    { fog: hx(0x2C4A78), top: hx(0x040715), sun: hx(0x9FBCE8, .8), key: [.98, 1.04, 1.16], amb: [.80, .90, 1.16], rim: [.24, .34, .60], disc: [0, 24, 0], stars: 0, air: 'rain' },
+    { fog: hx(0xE08430), top: hx(0x3A1B28), sun: hx(0xFFC860), key: [1.22, 1.02, .78], amb: [.98, .88, .92], rim: [.60, .30, .08], disc: [20, 8, .15], stars: 0, air: 'maple' },
+    { fog: hx(0x9DB0C6), top: hx(0x45597A), sun: hx(0xFFFFFF, .9), key: [.97, .97, .98], amb: [.92, .95, 1.04], rim: [.26, .30, .38], disc: [-20, 14, .08], stars: 0, air: 'snow' },
+    { fog: hx(0x3B4E7C), top: hx(0x060A1E), sun: hx(0xFFF3D0), key: [1.02, .95, .89], amb: [.84, .88, 1.10], rim: [.28, .30, .50], disc: [14, 19, .11], stars: .9, air: 'snow' },
+    { fog: hx(0xC9CCD6), top: hx(0x9FA6B4), sun: hx(0xFFFFFF, .3), key: [.90, .88, .86], amb: [1, 1, 1], rim: [0, 0, 0], disc: [0, 30, 0], stars: 0, air: '' },
+    { fog: hx(0xD9602E), top: hx(0x1C1438), sun: hx(0xFF3C1E, 1.05), key: [1.55, 1.34, 1.18], amb: [1.12, 1.02, 1.12], rim: [.80, .28, .10], disc: [0, 9, .25], stars: .25, air: 'petal' }
+  ];
+  // [fall, wind, sway, size], [glow, amount, beads per drop, speed along the road], two colours, how many beads
+  const AIR = {
+    ember: [[-26, 14, 60, 5], [1, .5, 1, -20], [1, .42, .16], [1, .70, .32], 900], petal: [[70, 60, 90, 11], [0, .8, 1, -50], [1, .72, .76], [1, .90, .90], 1500],
+    dust: [[-8, 24, 70, 4], [.7, .5, 1, -20], [1, .84, .52], [1, .93, .75], 1100], firefly: [[-4, 0, 150, 8], [1, .45, 1, 0], [.80, 1, .42], [1, .86, .40], 700],
+    leaf: [[90, 40, 110, 11], [0, .4, 1, -40], [.32, .66, .38], [.62, .80, .36], 800], speed: [[0, 0, 6, 5], [.3, .5, 14, -2600], [1, 1, .97], [1, .93, .78], 5600],
+    rain: [[2100, -260, 0, 3.6], [.12, .8, 12, 0], [.66, .78, .98], [.82, .90, 1], 26000], maple: [[110, 80, 130, 15], [0, .8, 1, -70], [.92, .22, .08], [1, .58, .12], 1400],
+    snow: [[80, 26, 70, 8], [0, .9, 1, -20], [.96, .97, 1], [.86, .91, 1], 2400]
+  };
   const CALLS = { kabuto: ['Kabuto', 'every part removable'], kumiko: ['Kumiko', 'joined without nails'], ogi: ['Ōgi', '365 ribs, each 1% longer'], kitsune: ['Kitsune', 'painted stroke by stroke'], taiko: ['Taiko', 'struck, it answers'], karakuri: ['Karakuri', 'nine wheels, one movement'], ryu: ['Ryū', 'never quite still'], garden: ['Karesansui', 'raked again every day'], katana: ['Iai', 'decided in the draw'], shinkansen: ['Shinkansen', 'on time, every time'], pagoda: ['Gojū-no-tō', 'five storeys that sway'], mizuhiki: ['Mizuhiki', 'a knot made to hold'], kendama: ['Kendama', 'big cup, small cup, spike'], maneki: ['Maneki-neko', 'come in, ask'], wordmark: ['KaiŹen', 'the same beads'] };
-  STOPS.forEach(s => { s.el = $('#' + s.id); s.c = rgb(s.road); s.inky = s.el.classList.contains('inky'); });
+  STOPS.forEach(s => { s.el = $('#' + s.id); s.c = rgb(s.road); s.inky = s.el.classList.contains('inky'); s.lines = $$('.tale span', s.el).map(e => e.textContent); s.way = s.el.querySelector('.tale [data-way]') ? s.lines.shift() : ''; });
   let at = 0; // the stop we are at, or heading for
 
   $$('[data-mail]').forEach(a => { a.href = 'mailto:' + CONFIG.email; if (a.hasAttribute('data-mail-text')) a.textContent = CONFIG.email; });
@@ -69,14 +124,20 @@
   let lenis = null;
   if (!REDUCED && window.Lenis && !params.has('raw')) lenis = new window.Lenis({ autoRaf: false, lerp: .095, wheelMultiplier: .95 });
   const goTo = i => {
-    i = clamp(i, 0, STOPS.length - 1); menu(false); const s = STOPS[i], k = { top: 0, start: .86, services: .10, steps: .06, curve: .5, arrive: .6 }[s.id], y = Math.round(s.a + s.hold * VH * (k === undefined ? .35 : k));
-    lenis ? lenis.scrollTo(y, { duration: clamp(Math.abs(y - scrollY) / 4200, 1.5, 4.2), easing: io }) : scrollTo(0, y);
+    i = clamp(i, 0, STOPS.length - 1); menu(false); const s = STOPS[i], k = { top: 0, start: .86, services: .10, steps: .08 }[s.id], y = Math.round(s.a + (s.F * (i ? 1 : 0) + (s.hold - s.F) * (k === undefined ? .4 : k)) * VH); play(false);
+    lenis ? lenis.scrollTo(y, { duration: clamp(Math.abs(y - scrollY) / 4200, 1.8, 4.6), easing: io }) : scrollTo(0, y);
   };
+  // the film can also play by itself, at the pace of the pictures and of somebody reading; touching anything hands it back
+  let playing = false, playY = 0; const playB = $$('[data-play]'), endY = () => document.documentElement.scrollHeight - innerHeight;
+  const play = on => { playing = on && !REDUCED; playY = scrollY; playB.forEach(b => { b.setAttribute('aria-pressed', playing); $('span', b).textContent = playing ? 'Pause' : b.dataset.play; }); };
+  if (REDUCED) $('.hint').lastChild.textContent = 'Scroll to begin'; playB.forEach(b => { if (REDUCED) b.hidden = true; b.onclick = () => { if (!playing && scrollY > endY() - 40) lenis ? lenis.scrollTo(0, { immediate: true }) : scrollTo(0, 0); const on = !playing; setTimeout(() => play(on), 60); }; });
+  for (const ev of ['wheel', 'touchmove']) addEventListener(ev, () => { if (playing) play(false); }, { passive: true });
+  addEventListener('keydown', e => { if (playing && /^(Arrow|Page|Home|End|Tab|Escape)|^ $/.test(e.key) && !(e.key === ' ' && e.target.closest('[data-play]'))) play(false); });
   const jumpTo = id => { const i = STOPS.findIndex(s => '#' + s.id === (id === '#principles' ? '#arrive' : id)); if (i >= 0) goTo(i); };
   document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (a && a.getAttribute('href').length > 1) { e.preventDefault(); jumpTo(a.getAttribute('href')); history.replaceState(null, '', a.getAttribute('href')); } });
   $('#prev').onclick = () => goTo(at - 1); $('#next').onclick = () => goTo(at + 1);
   // the keyboard drives too: focusing something on a slab brings that slab up
-  $('#stage').addEventListener('focusin', e => { if (!e.target.matches(':focus-visible')) return; const i = STOPS.findIndex(s => s.el.contains(e.target)); if (i >= 0 && i !== at) goTo(i); });
+  $('#stage').addEventListener('focusin', e => { if (!e.target.matches(':focus-visible')) return; const i = STOPS.findIndex(s => s.el.contains(e.target)); if (i > 0 && (i !== at || cine > .3)) goTo(i); });
   const index = $('#index'); STOPS.slice(0, -1).forEach(s => { const a = document.createElement('a'); a.href = '#' + s.id; a.textContent = s.name; index.append(a); s.link = a; });
 
   /* ================= forms ================= */
@@ -194,28 +255,28 @@
   /* ================= measuring ================= */
   const Z = {}; let VW = innerWidth, VH = innerHeight, U = 1, RW = 600, GAP = 2100, TRAVEL = 1.45;
   function measure() {
-    VW = root.clientWidth; VH = innerHeight; U = clamp(VH / 900, .62, 1.6); const M = mobile(); RW = M ? VW * .56 : Math.min(VW * .44, VH * .98); GAP = 2150 * U; TRAVEL = REDUCED ? .5 : 1.45;
+    VW = root.clientWidth; VH = innerHeight; U = clamp(VH / 900, .62, 1.6); const M = mobile(); RW = M ? VW * .56 : Math.min(VW * .44, VH * .98); GAP = 2150 * U; TRAVEL = REDUCED ? .5 : 1.4;
     let y = 0;
     STOPS.forEach((s, i) => {
-      s.i = i; s.D = i * GAP; if (i) y += TRAVEL * VH; s.a = y; y += s.hold * VH; s.b = y; Z[s.id] = { top: s.a, h: s.hold * VH + VH };
+      s.i = i; s.D = i * GAP; s.F = REDUCED ? (i ? 0 : 1) : s.film; s.hold = s.F + s.read; if (i) y += TRAVEL * VH; s.a = y; y += s.hold * VH; s.b = y; Z[s.id] = { top: s.a, h: s.hold * VH + VH };
       const use = RW * 1.9, st = M && s.side !== 'poster' && s.side !== 'screen' ? 'stack' : s.side; s.lay = st;
       if (st === 'poster') { s.w = VW; s.cx = 0; } else if (st === 'stack') { s.w = VW - 20; s.cx = 0; } else if (st === 'wide') { s.w = Math.min(use, 1240); s.cx = 0; }
       else if (st !== 'screen') { s.w = Math.round(use * (s.id === 'services' || s.id === 'questions' || s.id === 'steps' ? .54 : .50)); s.cx = (st === 'L' ? -1 : 1) * (use - s.w) / 2; s.fw = use * .46; s.fx = (st === 'L' ? 1 : -1) * (use - s.fw) / 2; }
       if (s.w) { s.el.style.width = s.w + 'px'; s.h = s.el.offsetHeight; }
     });
     $('#track').style.height = Math.round(y + VH) + 'px';
-    const R = E.road; R.u = U; R.wide = RW + 3600 * U; R.span = [-1150 * U, 7600 * U]; R.lamp = GAP / 3; R.tick = STOPS.length * GAP / 37.2; R.n = STOPS.length;
-    STOPS.forEach((s, i) => { R.sec.set(s.c, i * 3); R.mat.set(s.mat, i * 4); const a = i ? s.D - 1560 * U : -99999; R.secB.set([a, i ? a + 600 * U : 260 * U, 300 * U, s.light], i * 4); });
+    const R = E.road; R.u = U; R.wide = RW + 3600 * U; R.span = [-2700 * U, 9700 * U]; R.lamp = GAP / 3; R.tick = (STOPS.length - 1) * GAP / 36.5; R.n = STOPS.length;
+    STOPS.forEach((s, i) => { R.sec.set(s.c, i * 3); R.mat.set(s.mat, i * 4); const a = i ? s.D - 590 * U : -99999; R.secB.set([a, s.D + 700 * U, 300 * U, s.light], i * 4); });
   }
   if (window.ResizeObserver) { const ro = new ResizeObserver(es => es.forEach(e => { const s = STOPS.find(q => q.el === e.target); if (s && s.w) s.h = s.el.offsetHeight; })); STOPS.forEach(s => ro.observe(s.el)); }
 
   /* ================= the side profile of the road =================
-     steep near the viewer, curling up towards the horizon. s = 0 is where slabs stand to be read. */
-  const PN = E.PN, prof = new Float32Array(PN * 4); let Y0 = 0, tilt = 0;
-  let ride = 0, wave = 0, phase = 0, rc = 1, rs = 0; // how far off the ground the ride is right now, and the wave running along the road
-  const lean = s => (mix(.98, .10, ease(span(s, 850 * U, 5600 * U))) + ride * .30 * Math.sin(clamp((s + 300 * U) / (2600 * U), -.3, 2) * Math.PI) + wave * Math.sin(s / (560 * U) - phase) * ease(span(s, 200 * U, 1900 * U))) * tilt; // angle away from the screen plane
+     To be read, it is steep near the viewer and curls up towards the horizon. For the pictures it unrolls into a plain. */
+  const PN = E.PN, prof = new Float32Array(PN * 4); let Y0 = 0, tilt = 0, cine = 0;
+  let ride = 0, wave = 0, phase = 0; // the lift of the ride right now, and the wave running along the road
+  const lean = s => (mix(.98, mix(.10, .90, cine), ease(span(s, 850 * U, 5600 * U))) + ride * .16 * Math.sin(clamp((s + 300 * U) / (2600 * U), -.3, 2) * Math.PI) + wave * Math.sin(s / (560 * U) - phase) * ease(span(s, 200 * U, 1900 * U))) * tilt; // angle away from the screen plane
   function shape() {
-    const [s0, len] = E.road.span, ds = len / (PN - 1), i0 = Math.round(-s0 / ds); Y0 = -VH * (mix(.36, mobile() ? .435 : .375, tilt) + ride * .05);
+    const [s0, len] = E.road.span, ds = len / (PN - 1), i0 = Math.round(-s0 / ds); Y0 = -VH * (mix(.36, mobile() ? .435 : .375, tilt) + ride * .02);
     const set = (i, y, z, a) => { prof[i * 4] = y; prof[i * 4 + 1] = z; prof[i * 4 + 2] = Math.sin(a); prof[i * 4 + 3] = Math.cos(a); };
     const off = s0 + i0 * ds; let a = lean(0), y = Y0 + off * Math.cos(a), z = -off * Math.sin(a); set(i0, y, z, a);
     for (let i = i0 + 1; i < PN; i++) { a = lean(s0 + (i - .5) * ds); y += Math.cos(a) * ds; z -= Math.sin(a) * ds; set(i, y, z, lean(s0 + i * ds)); }
@@ -223,8 +284,8 @@
     E.profile(prof);
   }
   const road = s => { const [s0, len] = E.road.span, f = clamp((s - s0) / len, 0, 1) * (PN - 1), i = Math.min(PN - 2, f | 0), t = f - i, g = k => mix(prof[i * 4 + k], prof[i * 4 + 4 + k], t); return { y: g(0), z: g(1), ny: g(2), nz: g(3), a: Math.atan2(g(2), g(3)), x: bendAt(s) }; };
-  const bendAt = s => { const q = Math.max(s - E.road.bend[1], 0) * .001; return E.road.bend[0] * q * q; }, rolled = v => [v[0] * rc - v[1] * rs, v[0] * rs + v[1] * rc, v[2]];
-  const toScreen = (x, y, z) => { const k = 1500 / Math.max(80, 1500 - z); return [VW / 2 + x * k, VH / 2 - y * k, k]; };
+  const bendAt = s => { const q = Math.max(s - E.road.bend[1], 0) * .001; return E.road.bend[0] * q * q; };
+  const toScreen = (X, Y, Z) => { const v = E.cam.V, x = v[0] * X + v[4] * Y + v[8] * Z + v[12], y = v[1] * X + v[5] * Y + v[9] * Z + v[13], z = v[2] * X + v[6] * Y + v[10] * Z + v[14], k = 1500 / Math.max(80, 1500 - z); return [VW / 2 + x * k, VH / 2 - y * k, k]; };
 
   /* ================= paint and roadside ================= */
   function paint() { // names of the stretches and the day numbers, one atlas
@@ -234,9 +295,9 @@
     E.decal(c);
   }
   const stand = () => { // what is beside the road right now, nearest things in most detail
-    const L = E.stand; L.length = 0; if (tilt < .03 || E.road.fade < .02) return; const s0 = E.road.span[0] + 60 * U, s1 = 6100 * U, spin = REDUCED ? 0 : E.time, G = E.road.lamp;
-    const put = (name, x, D, h, k, turn) => { const s = S - D; if (s < s0 || s > s1) return; const q = road(s), p = 1500 / Math.max(120, 1500 - q.z); L.push({ name, at: [x, s, h, k], turn, lod: p > .80 ? 0 : p > .44 ? 1 : 2 }); };
-    for (let k = Math.ceil((S - s1) / G); k <= (S - s0) / G; k++) for (const e of [-1, 1]) {
+    const L = E.stand; L.length = 0; if (tilt < .03 || E.road.fade < .02) return; const s0 = -2300 * U, s1 = 6300 * U, eye = E.cam.eye, spin = REDUCED ? 0 : E.time, G = E.road.lamp;
+    const put = (name, x, D, h, k, turn) => { const s = D - S; if (s < s0 || s > s1) return; const q = road(s), p = 1500 * E.cam.z / Math.max(120, Math.hypot(x + q.x - eye[0], q.y - eye[1], q.z - eye[2])); L.push({ name, at: [x, s, h, k], turn, lod: p > .80 ? 0 : p > .44 ? 1 : 2 }); };
+    for (let k = Math.ceil((S + s0) / G); k <= (S + s1) / G; k++) for (const e of [-1, 1]) {
       const D = k * G, od = ((k % 3) + 3) % 3; put('lamp', e * (RW + 170 * U), D, 0, 96 * U, [0, 0, .3 * e, 0]);
       if (od !== 1) put('wagasa', e * (RW + (od ? 330 : 400) * U), D + G * .5, 118 * U, 150 * U, [spin * .25 * e + S * .0016 * e, 1.12, -.35 * e, 0]);
       else for (let j = 0; j < 3; j++) put('wheel', e * (RW + (250 + j * 105) * U), D + G * (.36 + j * .13), (150 + j * 34) * U, 62 * U, [-(spin * 1.1 + S * .011) - j, 0, -.22 * e, 1]);
@@ -248,7 +309,7 @@
   const mouse = { x: -9999, y: -9999, px: 0, py: 0, vx: 0, vy: 0, down: 0, tx: 0, ty: 0, speed: 0, live: false };
   addEventListener('pointermove', e => { if (!mouse.live) { mouse.px = e.clientX; mouse.py = e.clientY; } mouse.live = true; mouse.x = e.clientX; mouse.y = e.clientY; }, { passive: true });
   addEventListener('pointerdown', e => { mouse.x = mouse.px = e.clientX; mouse.y = mouse.py = e.clientY; mouse.live = true; if (e.target.closest('a,button,summary,.near:not(.poster)')) return; mouse.down = 1; E.shock = [e.clientX - VW / 2, VH / 2 - e.clientY, 0, 1]; sound.hit(.5); ripple(e.clientX - VW / 2, VH / 2 - e.clientY, 1); }, { passive: true });
-  const ripple = (mx, my, a) => { if (tilt < .3) return; let best = 1e9, bs = 0, bk = 1; for (let s = E.road.span[0]; s < 5200 * U; s += 24) { const q = road(s), k = 1500 / Math.max(80, 1500 - q.z), d = Math.abs(q.y * k - my); if (d < best) { best = d; bs = s; bk = k; } } E.pulse(mx / bk, S - bs, a); };
+  const ripple = (mx, my, a) => { if (tilt < .3) return; let best = 1e9, bs = 0, bk = 1; for (let s = E.road.span[0]; s < 4200 * U; s += 24) { const q = road(s), c = toScreen(q.x, q.y, q.z), k = c[2], d = Math.abs(VH / 2 - c[1] - my); if (d < best) { best = d; bs = s; bk = k; } } E.pulse(mx / bk, S + bs, a); };
   const up = () => { mouse.down = 0; }; addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('blur', up);
   document.addEventListener('pointerleave', () => { mouse.live = false; });
   document.addEventListener('pointerover', e => $('#cursor').classList.toggle('on', !!e.target.closest('a,button,summary')));
@@ -260,14 +321,14 @@
     let ac, master, wind, on = false; const scale = [146.83, 174.61, 196, 220, 261.63, 293.66, 349.23, 392];
     const start = () => { ac = new (window.AudioContext || window.webkitAudioContext)(); master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination); const b = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < d.length; i++) { l = l * .985 + (Math.random() * 2 - 1) * .06; d[i] = l; } const s = ac.createBufferSource(); s.buffer = b; s.loop = true; const f = ac.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 420; f.Q.value = .6; wind = ac.createGain(); wind.gain.value = .12; s.connect(f).connect(wind).connect(master); s.start(); };
     const pluck = (f, v) => { if (!on) return; const t = ac.currentTime; [1, 2.01, 3.02].forEach((m, i) => { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.value = f * m; o.type = i ? 'sine' : 'triangle'; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v / (1 + i * 2.4), t + .006); g.gain.exponentialRampToValueAtTime(.0001, t + 1.9 / (1 + i * .8)); o.connect(g).connect(master); o.start(t); o.stop(t + 2); }); };
-    return { toggle() { if (!ac) start(); ac.resume(); on = !on; master.gain.linearRampToValueAtTime(on ? .5 : 0, ac.currentTime + .4); return on; }, hit(v) { pluck(scale[0] / 2, v * .6); }, drum(v) { if (!on) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(128, t); o.frequency.exponentialRampToValueAtTime(54, t + .16); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .7); o.connect(g).connect(master); o.start(t); o.stop(t + .75); }, form(i) { pluck(scale[i % 8], .26); setTimeout(() => pluck(scale[(i + 2) % 8] * 2, .10), 130); }, wind(v) { if (on) wind.gain.setTargetAtTime(.10 + v * .9, ac.currentTime, .2); } };
+    return { toggle() { if (!ac) start(); ac.resume(); on = !on; master.gain.linearRampToValueAtTime(on ? .5 : 0, ac.currentTime + .4); return on; }, hit(v) { pluck(scale[0] / 2, v * .6); }, drum(v) { if (!on) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(128, t); o.frequency.exponentialRampToValueAtTime(54, t + .16); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + .7); o.connect(g).connect(master); o.start(t); o.stop(t + .75); }, form(i) { pluck(scale[i % 8], .26); setTimeout(() => pluck(scale[(i + 2) % 8] * 2, .10), 130); }, cut() { if (!on) return; const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(82, t); o.frequency.exponentialRampToValueAtTime(38, t + .5); g.gain.setValueAtTime(.42, t); g.gain.exponentialRampToValueAtTime(.0001, t + 1.3); o.connect(g).connect(master); o.start(t); o.stop(t + 1.35); }, wind(v) { if (on) wind.gain.setTargetAtTime(.10 + v * .9, ac.currentTime, .2); } };
   })();
   $('#sound').onclick = e => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); if (on) sound.form(2); };
 
   /* ================= the frame loop ================= */
   let introT = -1, last = 0, y = scrollY, vel = 0, forms = 0, lastForm = null, hud = '', S = 0, noteK = '', landed = '', beat = -1;
   const cur = $('#cursor'), fcta = $('#finalCta'), call = $('#call'), dock = $('#dock'), linesEl = $('#lines'), paths = $$('path', linesEl), dot = $('circle', linesEl), where = [$('#where b'), $('#where span')];
-  const smooth = { p: 0, part: 0, curve: 0, draw: 0, ken: 0, fin: 0, word: 0, ride: 0, vel: 0, bend: 0, roll: 0, sun: 0, mx: 0, my: 0, call: 0, line: 0 };
+  const smooth = { p: 0, part: 0, curve: 0, draw: 0, ken: 0, fin: 0, word: 0, ride: 0, vel: 0, bend: 0, dip: 0, quake: 0, film: 0, air: 0, one: 0, sun: 0, mx: 0, my: 0, call: 0, line: 0 };
   const begin = () => { if (introT < 0) { introT = E.time; $('#load').classList.add('off'); setTimeout(E.learn, 60); } };
   const stopD = id => STOPS.find(s => s.id === id).D;
 
@@ -275,10 +336,57 @@
   // a page box whose top-left corner sits at (x, y) in a parent whose y points up
   const flip = (x, yy, z) => new Float32Array([1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, x, yy, z, 1]);
   const snap = m => { const u = E.dpr; m[12] = Math.round((m[12] + VW / 2) * u) / u - VW / 2; m[13] = VH / 2 - Math.round((VH / 2 - m[13]) * u) / u; return m; }; // sit exactly on the pixel grid
-  const place = (name, cx, base, cz, w, h, P, k, up) => { // fit a form into a box and stand it on the road
-    const c = POSE[name], s = Math.min(w / 2 / c.ext[0], h / 2 / c.ext[1]) * (k || 1), q = c.rot(REDUCED ? 1.2 : E.time, P), cy = base + c.ext[1] * s * (c.foot || .985) * mix(.2, 1, up) * (up > .001 ? 1 : 0);
-    return { name, M: mul(new Float32Array([rc, rs, 0, 0, -rs, rc, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), E.compose(cx + (c.ox || 0) * s, cy + (c.oy || 0) * s, cz, s, q[0] + smooth.my * c.tilt * .6, q[1] + smooth.mx * c.tilt, q[2])), P, size: s * (PITCH[name] || .01) * 1.80, box: [cx, cy, cz, c.ext[0] * s, c.ext[1] * s, c.cap || [.42, .78]] };
+  /* where a scene's form stands: s along the road, x across it, and the box it has to fit */
+  const spot = C => {
+    const M = mobile(); if (C.lay === 'poster') return { x: 0, sp: 240 * U, w: M ? VW * .96 : RW * 1.6, h: VH * (M ? .50 : .64) };
+    if (C.lay === 'L' || C.lay === 'R') return { x: C.fx, sp: 150 * U, w: C.fw, h: Math.min(VH * .66, C.fw * 1.22) };
+    const top = C.h * (C.fit || 1), sp = Math.min(top / .62 + 40, 1500 * U), q0 = road(sp), k = 1500 / Math.max(300, 1500 - q0.z); return { x: 0, sp, w: Math.min(VW * .90, RW * 1.7) / k, h: clamp((VH / 2 - 64) / k - Math.max(q0.y, (Y0 + top) / k), 90 + cine * VH * .25, VH * .7) };
   };
+  // its middle, its size and the road under it. Facing the reader it leans back a little; for the pictures it stands up straight
+  const formBox = (C, name) => {
+    const c = POSE[name], o = spot(C), q = road(C.D - S + o.sp), s = Math.min(o.w / 2 / c.ext[0], o.h / 2 / c.ext[1]), th = (Math.PI / 2 - q.a) * cine, h = c.ext[1] * s * (c.foot || .985), base = [o.x + q.x, q.y, q.z];
+    return { s, th, base, c: [base[0], base[1] + Math.cos(th) * h, base[2] + Math.sin(th) * h], n: [0, q.ny, q.nz], T: [0, q.nz, -q.ny], eh: c.ext[1] * s, ew: c.ext[0] * s, x: o.x, D: C.D + o.sp, r: Math.min(o.w, o.h * 1.3) * .5 };
+  };
+  const place = (name, b, P, k) => {
+    const c = POSE[name], s = b.s * (k || 1), q = c.rot(REDUCED ? 1.2 : E.time, P), ct = Math.cos(b.th), st = Math.sin(b.th), M = E.compose((c.ox || 0) * s, (c.oy || 0) * s, 0, s, q[0] + smooth.my * c.tilt * .6, q[1] + smooth.mx * c.tilt, q[2]);
+    return { name, M: mul(new Float32Array([1, 0, 0, 0, 0, ct, st, 0, 0, -st, ct, 0, b.c[0], b.c[1], b.c[2], 1]), M), P, size: s * (PITCH[name] || .01) * 1.80, box: [...b.c, b.ew, b.eh, c.cap || [.42, .78]] };
+  };
+
+  /* ================= the camera =================
+     A rig is an eye, a direction (quaternion) and a lens. READ is the plain view in which text sits square on the screen. */
+  const add = (a, b, k) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; }, crs = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const READ = { e: [0, 0, 1500], q: [0, 0, 0, 1], z: 1 }, RAD = Math.PI / 180;
+  const quat = (r, u, b) => { // from three axes
+    const t = r[0] + u[1] + b[2]; let s;
+    if (t > 0) { s = Math.sqrt(t + 1) * 2; return [(u[2] - b[1]) / s, (b[0] - r[2]) / s, (r[1] - u[0]) / s, s / 4]; }
+    if (r[0] > u[1] && r[0] > b[2]) { s = Math.sqrt(1 + r[0] - u[1] - b[2]) * 2; return [s / 4, (u[0] + r[1]) / s, (b[0] + r[2]) / s, (u[2] - b[1]) / s]; }
+    if (u[1] > b[2]) { s = Math.sqrt(1 + u[1] - r[0] - b[2]) * 2; return [(u[0] + r[1]) / s, s / 4, (b[1] + u[2]) / s, (b[0] - r[2]) / s]; }
+    s = Math.sqrt(1 + b[2] - r[0] - u[1]) * 2; return [(b[0] + r[2]) / s, (b[1] + u[2]) / s, s / 4, (r[1] - u[0]) / s];
+  };
+  const axes = ([x, y, z, w]) => [[1 - 2 * (y * y + z * z), 2 * (x * y + z * w), 2 * (x * z - y * w)], [2 * (x * y - z * w), 1 - 2 * (x * x + z * z), 2 * (y * z + x * w)], [2 * (x * z + y * w), 2 * (y * z - x * w), 1 - 2 * (x * x + y * y)]];
+  const look = (e, g, up, roll, z) => { const f = unit(add(g, e, -1)); let r = unit(crs(f, up)), u = crs(r, f); if (roll) { const c = Math.cos(roll), s = Math.sin(roll), r2 = add(r.map(v => v * c), u, s); u = add(u.map(v => v * c), r, -s); r = r2; } return { e, q: quat(r, u, f.map(v => -v)), z }; };
+  const qdot = (a, b) => a.q[0] * b.q[0] + a.q[1] * b.q[1] + a.q[2] * b.q[2] + a.q[3] * b.q[3];
+  const blend = (a, b, k) => { if (k <= 0) return a; if (k >= 1) return b; const s = qdot(a, b) < 0 ? -1 : 1, q = a.q.map((v, i) => mix(v, b.q[i] * s, k)), l = Math.hypot(...q); return { e: a.e.map((v, i) => mix(v, b.e[i], k)), q: q.map(v => v / l), z: a.z * Math.pow(b.z / a.z, k) }; };
+  const val = (v, u, d) => v === undefined ? d : typeof v === 'number' ? v : mix(v[0], v[1], u);
+  const orbit = (b, o, u) => { // round a form
+    const M = mobile(), as = VW / VH, az = val(o.az, u, 0) * (M ? .5 : 1) * RAD, el = val(o.el, u, 8) * RAD, z = val(o.z, u, 1), H = Math.max(b.eh, b.ew / as * 1.04) * 2, r = val(o.r, u, 1) * (M ? 1.12 : 1), hi = r * H, d = hi * 1500 * z / VH, ca = Math.cos(az), sa = Math.sin(az);
+    let g = add(b.c, b.n, val(o.aim, u, 0) * b.eh + val(o.ty, u, 0) * hi); g = add(g, add([ca, 0, 0], b.T, sa), (M ? 0 : val(o.tx, u, 0)) * hi * as);
+    let e = add(add(add(g, [1, 0, 0], sa * Math.cos(el) * d), b.T, -ca * Math.cos(el) * d), b.n, Math.sin(el) * d); const h = dot3(add(e, b.base, -1), b.n); if (h < 34 * U) e = add(e, b.n, 34 * U - h); // never under the road
+    return look(e, g, b.n, val(o.roll, u, 0) * RAD, z);
+  };
+  const on = (x, h, s) => { const q = road(s); return [x + q.x, q.y + q.ny * h, q.z + q.nz * h]; }; // a point h above the road
+  // ways of travelling: eye x, height, distance · looking at x, height, distance · lens · roll. From → to
+  const FLY = {
+    low: [[.55, 170, -760, -.1, 250, 1500, .56, 7], [-.15, 260, -720, .05, 240, 900, .62, -3]], crane: [[0, 980, -900, 0, 40, 700, .72, 0], [.15, 330, -760, 0, 220, 800, .66, 4]],
+    side: [[-.98, 140, -620, .25, 300, 1300, .52, -9], [-.25, 300, -780, 0, 260, 800, .64, 0]], fast: [[-.3, 74, -520, 0, 190, 1600, .40, -10], [.1, 130, -640, 0, 220, 800, .48, 5]]
+  };
+  const flyRig = (k, t, sg) => { const [a, b] = FLY[k || 'low'], u = ease(t), g = a.map((v, i) => mix(v, b[i], u)), h = g[1] + Math.sin(t * Math.PI) * 60, up = road(0); return look(on(g[0] * sg * RW, h * U, g[2] * U), on(g[3] * sg * RW, g[4] * U, g[5] * U), [0, up.ny, up.nz], g[7] * sg * RAD * (.4 + .6 * Math.sin(Math.min(1, t * 1.1) * Math.PI)), g[6]); };
+  const shotAt = (s, fp) => { let k = 0; while (k < s.shots.length - 1 && fp >= s.shots[k + 1][0]) k++; const [a, b, , o] = s.shots[k], u = span(fp, a, b), n = s.id === 'services' ? $('button', rows[k]).dataset.shape : s.form; return { rig: orbit(formBox(s, n), o, mix(u, ease(u), .5)), k, u, o, form: n }; };
+  const setCam = c => { const [r, u, b] = axes(c.q), e = c.e, z = c.z; E.cam.V.set([r[0] * z, u[0] * z, b[0], 0, r[1] * z, u[1] * z, b[1], 0, r[2] * z, u[2] * z, b[2], 0, -dot3(r, e) * z, -dot3(u, e) * z, 1500 - dot3(b, e), 1]); E.cam.Ri.set([...r, ...u, ...b]); E.cam.eye = e; E.cam.z = z; };
+  // is there a cut between these two pictures? A key is [stop, shot]; shot -1 is the flight that leads to that stop
+  const isCut = (a, b) => { if (!a || !b) return 0; if (b[0] < a[0] || (b[0] === a[0] && b[1] < a[1])) [a, b] = [b, a]; const s = STOPS[b[0]]; return a[0] === b[0] && b[1] === a[1] + 1 && s.shots ? s.shots[b[1]][2] : 0; };
+  let live = null, camKey = null; const trail = [], one = [0, 0, 0];
+  const subEl = $('#sub'), sub = { say: '', tag: '' }, dayOf = D => Math.round(D / ((STOPS.length - 1) * GAP) * 365); let dayWas = -1;
 
   function frame(ms) {
     requestAnimationFrame(frame);
@@ -288,84 +396,124 @@
     const f = (k, v, r) => (smooth[k] += (v - smooth[k]) * (REDUCED ? 1 : 1 - Math.exp(-dt * (r || 9))));
     const it = introT < 0 ? 0 : E.time - introT, M = mobile();
 
-    /* --- where on the road are we? The road all but stops while a slab is being read --- */
+    if (playing && introT >= 0) { // plays at the pace of the pictures, and of somebody reading
+      const s = STOPS[at], words = s.read ? s.words || (s.words = s.el.innerText.split(/\s+/).length) : 0, inRead = s.F && s.read && y > s.a + s.F * VH && y < s.b; playY += dt * VH * (inRead ? s.read / clamp(words / 3.6, 4.5, 13) : s.id === 'start' ? .42 : y < STOPS[0].b ? .34 : .40);
+      if (playY >= endY()) { playY = endY(); play(false); } lenis ? lenis.scrollTo(playY, { immediate: true }) : scrollTo(0, playY);
+    }
+
+    /* --- where in the film are we? In a scene the road stands still; between scenes we fly --- */
     let i = 0; while (i < STOPS.length - 1 && y >= STOPS[i + 1].a) i++;
     const A = STOPS[i], B = STOPS[i + 1], p = clamp((y - A.a) / (A.b - A.a), 0, 1), t = B ? clamp((y - A.b) / (B.a - A.b), 0, 1) : 0, wob = 16 * U, w0 = i ? wob : 0;
     if (REDUCED) S = (B && t > .5 ? B : A).D; else S = A.D + mix(-w0, wob, p) + (B ? (B.D - A.D - 2 * wob) * mix(t, ease(t), .72) : 0);
-    at = t > .5 ? i + 1 : i; const C = STOPS[at];
+    at = t > (REDUCED ? .5 : A.id === 'start' ? .30 : .10) ? i + 1 : i; const C = STOPS[at], F = A.F / A.hold, fp = F ? clamp(p / F, 0, 1) : 1, rp = F < 1 ? clamp((p - F) / (1 - F), 0, 1) : 0;
 
-    /* --- posture: flat poster → runway → flat sheet → runway --- */
-    const inFin = A.id === 'start', pre = B && B.id === 'start' ? t : 0, out = inFin ? t : 0, h = i ? (f('p', 1, 14), 1) : f('p', p, 14), fin = f('fin', inFin ? p : i > 10 ? 1 : 0, 12), pF = span(fin, .50, .66);
-    if (REDUCED) tilt = C.id === 'start' ? 0 : at === 0 ? (p > .3 ? 1 : 0) : 1;
-    else tilt = i === 0 ? ease(span(h, .04, .36)) : pre ? 1 - ease(span(pre, .52, 1)) : inFin ? (out > 0 ? 1 : 0) : 1;
-    const go = REDUCED ? 0 : 1, go2 = clamp(Math.abs(vel) / 5200, 0, 1) * go, hop = (B && i && !inFin && !pre ? Math.sin(Math.PI * t) : i === 0 ? Math.sin(Math.PI * t) : 0) * go, dir = k => k % 2 ? -1 : 1;
-    f('vel', go2, 5); f('ride', hop * (.35 + .65 * smooth.vel), 7); ride = smooth.ride; E.road.near = mix(1180, 60, clamp(hop * 2.2, 0, 1)); wave = smooth.vel * .34 * (B ? 1 : .4); phase = E.time * 4.2 * go; f('roll', dir(i) * hop * (.045 + .075 * smooth.vel), 6); f('bend', mix(dir(i), dir(i + 1), ease(t)) * (13 + 34 * hop) * U, 6);
-    const roll = smooth.roll * tilt; rc = Math.cos(roll); rs = Math.sin(roll); const R = E.road; R.roll = [rc, rs]; R.bend = [smooth.bend * tilt * go, 700 * U]; R.vel = smooth.vel; E.jolt = smooth.vel; E.still = REDUCED; const swing = Math.sin(S / GAP * .9); E.sun = [-.50 + .26 * swing, .66, .58]; R.S = S; R.tilt = tilt; R.rw = mix(VW * .5 + 90, RW, tilt);
-    R.fade = REDUCED ? (C.id === 'start' && p > .5 ? 0 : 1) : inFin ? (out > 0 ? ease(span(out, .08, .5)) : 1 - pF) : 1;
-    shape();
+    /* --- cine: 1 while pictures tell the story, 0 while there is something to read --- */
+    const inFin = A.id === 'start', pre = B && B.id === 'start' ? t : 0, out = inFin ? t : 0, set0 = A.settle || .80, fin = f('fin', inFin ? p : i > 10 ? 1 : 0, 12), pF = span(fin, .50, .66), go = REDUCED ? 0 : 1;
+    cine = REDUCED ? (at ? 0 : 1) : inFin ? (out > .30 ? 1 : 0) : t > 0 ? (A.read ? ease(span(t, 0, .26)) : 1) * (pre ? 1 - ease(span(pre, .30, .55)) : 1) : A.read ? 1 - ease(span(fp, set0, 1)) : 1;
+    tilt = REDUCED ? (C.id === 'start' ? 0 : 1) : pre ? 1 - ease(span(pre, .55, 1)) : inFin ? (out > 0 ? 1 : 0) : 1;
+    const hop = (B && !inFin && !pre ? Math.sin(Math.PI * t) : 0) * go, dir = k => k % 2 ? -1 : 1, quakeOn = A.id === 'longview' && t === 0 && fp < .62 ? 1 - span(fp, .46, .62) : 0;
+    f('vel', clamp(Math.abs(vel) / 5200, 0, 1) * go, 5); f('ride', hop * (.35 + .65 * smooth.vel), 7); f('quake', quakeOn * go, 6); ride = smooth.ride; wave = smooth.vel * .10 * (B ? 1 : .4) + smooth.quake * .030; phase = E.time * 4.2 * go; f('bend', mix(dir(i), dir(i + 1), ease(t)) * (13 + 26 * hop) * U, 6);
+    const R = E.road; R.near = mix(700, 40, cine); R.bend = [smooth.bend * tilt * go, 700 * U]; R.vel = Math.max(smooth.vel, C.id === 'momentum' ? cine * .5 : 0); E.jolt = Math.max(smooth.vel, smooth.quake * .75); E.still = REDUCED; R.S = S; R.tilt = tilt; R.rw = mix(VW * .5 + 90, RW, tilt);
+    { const sw = Math.sin(S / GAP * .9), a = [-.50 + .26 * sw, .66, .58], b = [-.50, .22, .84]; E.sun = a.map((v, k) => mix(v, b[k], cine * tilt)); }
+    R.fade = REDUCED ? (C.id === 'start' && p > .5 ? 0 : 1) : inFin ? (out > 0 ? ease(span(out, .32, .62)) : 1 - pF) : 1;
+    shape(); f('mx', mouse.tx, 3.5); f('my', mouse.ty, 3.5);
 
-    /* --- slabs --- */
-    f('mx', mouse.tx, 3.5); f('my', mouse.ty, 3.5);
-    E.slabs.length = 0;
-    for (const s of STOPS) {
-      if (s.lay === 'screen') continue; const d = S - s.D, el = s.el; s.d = d; s.live = d > -1080 * U && d < 4200 * U && R.fade > .02 && introT >= 0;
-      if (!s.live) { if (s.on !== 0) { s.on = 0; s.near = false; el.style.opacity = 0; el.classList.remove('near'); } continue; }
-      const flat = s.lay === 'poster', q = road(flat ? d - .14 * VH : d), T = flat ? 0 : 26 * U;
-      // r: 0 lying on the road, 1 standing up to be read
-      const r = s.r = flat ? 0 : REDUCED ? 1 : d < 0 ? ease(span(d, -620 * U, -40 * U)) : 1 - ease(span(d, 40 * U, 900 * U));
-      const room = VH * (.5 + (M ? .435 : .375)) - (M ? 62 : 74), fit = flat ? mix(1, Math.min(1, RW * 1.86 / VW), tilt) : clamp(room / s.h, M ? .8 : .72, 1), over = flat ? 0 : Math.max(0, s.h * fit - room);
-      const a = flat ? q.a : mix(q.a, .13 - smooth.my * .03, r), yaw = r * ((s.lay === 'L' ? .055 : s.lay === 'R' ? -.055 : 0) + smooth.mx * .035);
-      const pan = over * r * (1 - (s === A ? span(p, .2, .8) : d < 0 ? 0 : 1)), lift = mix(T, T * .4, r); s.fit = fit;
-      s.M = mul(new Float32Array([rc, rs, 0, 0, -rs, rc, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]), E.compose(s.cx + q.x, q.y + q.ny * lift - pan, q.z + q.nz * lift, fit, -a, yaw, 0));
-      const m = mul(s.M, flip(-s.w / 2, s.h, .5)); // now in page coordinates, y down inside the box
-      el.style.transform = `matrix3d(${m[0].toFixed(5)},${(-m[1]).toFixed(5)},${m[2].toFixed(5)},0,${m[4].toFixed(5)},${(-m[5]).toFixed(5)},${m[6].toFixed(5)},0,${m[8].toFixed(5)},${(-m[9]).toFixed(5)},${m[10].toFixed(5)},0,${m[12].toFixed(2)},${(-m[13]).toFixed(2)},${m[14].toFixed(2)},1)`;
-      const o = +((1 - span(d, 1150 * U, 1900 * U)) * (s.i ? 1 : span(it, .5, 1.3))).toFixed(3); if (s.on !== o) { s.on = o; el.style.opacity = o; }
-      const near = Math.abs(d) < 420 * U; if (s.near !== near) { s.near = near; el.classList.toggle('near', near); }
-      if (!flat) {
-        const dk = s.inky; E.slabs.push({ M: s.M, r: [-s.w / 2, 0, s.w, s.h], t: T * 1.5, top: dk ? [.078, .078, .080] : [.988, .988, .984], side: dk ? [.20, .20, .21] : [.80, .79, .77], line: dk ? [.62, .62, .60] : [.42, .41, .41] });
-      }
+    /* --- which shot, and where is the camera? --- */
+    let rig = READ, shot = null, key = [i, 0], focus = null; const fly = inFin && out <= .30;
+    if (REDUCED) { if (!at) rig = shotAt(STOPS[0], .5 * STOPS[0].shots[0][1]).rig; }
+    else {
+      const arc = () => { const a = (rp - .5) * .075 * (A.lay === 'L' ? 1 : -1); return look([Math.sin(a) * 1500, 0, Math.cos(a) * 1500], [0, 0, 0], [0, 1, 0], 0, 1); }; // even while you read it never quite stops
+      if (t > 0 && !fly) {
+        const way = flyRig(B.fly, t, dir(i)); key = [i + 1, -1]; rig = blend(!A.shots ? way : A.read ? arc() : shotAt(A, 1).rig, way, ease(span(t, 0, .32)));
+        if (B.shots && !B.shots[0][2]) rig = blend(rig, shotAt(B, 0).rig, ease(span(t, .62, 1))); if (pre) rig = blend(rig, READ, ease(span(pre, .30, .55)));
+        if (!pre) focus = t > .10 ? formBox(B, B.form) : A.shots ? formBox(A, shotAt(A, 1).form) : null;
+      } else if (A.shots) { shot = shotAt(A, fp); key = [i, shot.k]; rig = cine < 1 ? blend(arc(), shot.rig, cine) : shot.rig; focus = formBox(A, shot.form); }
+      // a hand on the camera, and the ground it stands on
+      const q = smooth.quake, am = (.0016 + .0060 * smooth.vel) * cine + .010 * q, w = E.time, sway = (a, b, c) => Math.sin(w * a) * .5 + Math.sin(w * b + 1.7) * .3 + Math.sin(w * c + 4.1) * .2;
+      if (am > 0) { const x2 = sway(1.1, 2.3, 9 + q * 24) * am / 2, y2 = sway(.9, 2.9, 11 + q * 27) * am / 2, z2 = sway(.7, 1.9, 8 + q * 21) * am * .35, [x1, y1, z1, w1] = rig.q, n = [w1 * x2 + x1 + y1 * z2 - z1 * y2, w1 * y2 - x1 * z2 + y1 + z1 * x2, w1 * z2 + x1 * y2 - y1 * x2 + z1, w1 - x1 * x2 - y1 * y2 - z1 * z2], l = Math.hypot(...n); rig = { e: rig.e, q: n.map(v => v / l), z: rig.z }; }
+    }
+    // a cut is a cut: no gliding across it, just the blink of a shutter
+    if (!camKey || key[0] !== camKey[0] || key[1] !== camKey[1]) { if (live && !REDUCED && (isCut(camKey, key) || (inFin && !fly))) { live = null; smooth.dip = 1; sound.cut(); } camKey = key; }
+    live = !live || REDUCED || cine < .02 ? rig : blend(live, rig, 1 - Math.exp(-dt * 16)); setCam(live); f('dip', 0, 13);
+    const K = E.cam; K.film = f('film', cine * tilt, 8); K.dip = REDUCED ? 0 : smooth.dip * .92; K.ap = REDUCED ? 0 : cine * tilt * (shot ? shot.o.ap || (val(shot.o.r, shot.u) < .8 ? 7.5 : 7) : 5); K.focus = focus ? clamp(-dot3(add(focus.c, live.e, -1), axes(live.q)[2]) - Math.min(focus.ew, focus.eh) * .35, 90, 5200) : 1500;
+
+    /* --- the light and the air of the day --- */
+    {
+      const m = E.mood, a = MOODS[i], b = MOODS[i + 1] || a, u = ease(span(t, .12, .88)), l = k => a[k].map((v, q) => mix(v, b[k][q], u)); for (const k of ['fog', 'top', 'sun', 'key', 'amb', 'rim']) m[k] = l(k); m.stars = mix(a.stars, b.stars, u);
+      if (tilt < .999) { m.key = m.key.map((v, q) => mix([1.10, 1.04, .95][q], v, tilt)); m.amb = m.amb.map(v => mix(1, v, tilt)); }
+      m.key = m.key.map(v => v * mix(1, .84, cine)); // a camera is set for the highlights
+      const q = road(0), n = m.up = [0, q.ny, q.nz], T3 = [0, q.nz, -q.ny], d = l('disc'), az = d[0] * RAD, el = d[1] * RAD; m.disc = [Math.sin(az) * Math.cos(el), 0, 0].map((x, k) => x + T3[k] * Math.cos(az) * Math.cos(el) + n[k] * Math.sin(el)).concat(d[2]);
+      const storm = (i === 6 ? 1 - span(t, .2, .6) : i === 5 ? span(t, .5, .9) : 0) * go, w = E.time * .37, bolt = w % 1; m.flash = storm * (Math.floor(w) % 3 === 1 ? 1 : .45) * (Math.exp(-bolt * 26) + .7 * Math.exp(-Math.abs(bolt - .09) * 60)); if (m.flash > .02) m.key = m.key.map(v => v + m.flash * .5);
+      const nm = (t > .5 ? b : a).air, an = AIR[nm], G = E.air; G.fade = f('air', REDUCED || !an ? 0 : a.air === b.air ? 1 : clamp(Math.abs(t - .5) * 5, 0, 1), 9) * mix(.55, 1, cine); G.box = 2600 * U;
+      if (an && G.key !== nm) { G.key = nm; G.a.set(an[0].map(v => v * U)); G.b.set(an[1]); G.b[3] *= U; G.c = an[2]; G.d = an[3]; G.n = Math.round(an[4] * (M ? .45 : 1)); }
     }
 
-    /* --- progress inside the slabs --- */
-    const inn = (id, a, b) => A.id === id ? span(p, a, b) : S > stopD(id) ? 1 : 0;
-    const cq = inn('curve', .06, .86), cP = f('curve', cq, 10), day = Math.round(cq * 365);
+    /* --- slabs: they rise out of the road when it is time to read, and sink again when you go --- */
+    E.slabs.length = 0;
+    for (const s of STOPS) {
+      if (s.lay === 'screen') continue; const el = s.el, d = s.D - S;
+      if (s.lay === 'poster') { const o = REDUCED ? +(at === 0) : +((A === s ? 1 - span(p * s.hold, .22, .62) : 0) * span(it, .5, 1.3)).toFixed(3); if (s.on !== o) { s.on = o; s.near = o > .4; el.style.opacity = o; el.classList.toggle('near', s.near); el.style.transform = `translate(${-VW / 2}px,${-VH / 2}px)`; } continue; }
+      const up = s.up = introT < 0 ? 0 : REDUCED ? +(s === C) : s !== A ? 0 : t > 0 ? 1 - ease(span(t, .02, .22)) : ease(span(fp, set0 + (1 - set0) * .12, 1)); s.live = up > .004 && R.fade > .02;
+      // sunk out of sight, but still there for the Tab key, screen readers and find in page
+      if (!s.live) { if (s.on !== 0) { s.on = 0; s.near = false; el.style.opacity = 0; el.style.clipPath = ''; el.classList.remove('near'); } continue; }
+      const q = road(d), T = 26 * U, room = VH * (.5 + (M ? .435 : .375)) - (M ? 62 : 74), fit = clamp(room / s.h, M ? .8 : .72, 1), over = Math.max(0, s.h * fit - room), pan = over * (1 - (t > 0 ? 1 : span(rp, .15, .8))), lift = T * .4, yaw = (s.lay === 'L' ? .055 : s.lay === 'R' ? -.055 : 0) + smooth.mx * .035, under = (s.h + 30) * (1 - up); s.fit = fit;
+      s.M = mul(E.compose(s.cx + q.x, q.y + q.ny * lift - pan, q.z + q.nz * lift, fit, -(.13 - smooth.my * .03), yaw, 0), new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, -under, 0, 1]));
+      const m = mul(E.cam.V, mul(s.M, flip(-s.w / 2, s.h, .5))); // now in page coordinates, y down inside the box
+      el.style.transform = `matrix3d(${m[0].toFixed(5)},${(-m[1]).toFixed(5)},${m[2].toFixed(5)},0,${m[4].toFixed(5)},${(-m[5]).toFixed(5)},${m[6].toFixed(5)},0,${m[8].toFixed(5)},${(-m[9]).toFixed(5)},${m[10].toFixed(5)},0,${m[12].toFixed(2)},${(-m[13]).toFixed(2)},${m[14].toFixed(2)},1)`;
+      el.style.clipPath = up > .999 ? '' : `inset(0 0 ${Math.max(0, under - 4).toFixed(1)}px 0)`; if (s.on !== 1) { s.on = 1; el.style.opacity = 1; if (!REDUCED) E.pulse(s.cx, S, .7); }
+      const near = up > .9; if (s.near !== near) { s.near = near; el.classList.toggle('near', near); }
+      const dk = s.inky; E.slabs.push({ M: s.M, r: [-s.w / 2, 0, s.w, s.h], t: T * 1.5, top: dk ? [.078, .078, .080] : [.988, .988, .984], side: dk ? [.20, .20, .21] : [.80, .79, .77], line: dk ? [.62, .62, .60] : [.42, .41, .41] });
+    }
+
+    /* --- progress inside the scenes --- */
+    const inn = (id, a, b, v) => A.id === id ? span(v === undefined ? p : v, a, b) : S > stopD(id) ? 1 : 0;
+    const cq = REDUCED ? 1 : inn('curve', .04, .80), cP = f('curve', cq, 10), day = Math.round(cq * 365);
     if (C.id === 'curve' && C.day !== day) { C.day = day; $('[data-times]').textContent = Math.pow(1.01, day).toFixed(2) + '×'; $('[data-day]').textContent = `Day ${day} of 365`; $('.bar').style.setProperty('--p', (day / 3.65).toFixed(1) + '%'); }
-    const si = hover >= 0 ? hover : Math.min(4, Math.floor(inn('services', 0, 1) * 5)); if (si !== active) { active = si; rows.forEach((q, k) => q.classList.toggle('on', k === si));  }
-    const stp = inn('steps', 0, 1), sk = Math.min(2, Math.floor(stp * 3)); if (!steps[sk].classList.contains('on')) steps.forEach((q, k) => q.classList.toggle('on', k === sk));
+    const si = hover >= 0 && cine < .5 ? hover : A.id === 'services' && shot && cine > .5 ? shot.k : Math.min(4, Math.floor(inn('services', 0, 1, rp) * 5)); if (si !== active) { active = si; rows.forEach((q, k) => q.classList.toggle('on', k === si)); }
+    const stp = inn('steps', 0, 1, rp), sk = Math.min(2, Math.floor(stp * 3)); if (!steps[sk].classList.contains('on')) steps.forEach((q, k) => q.classList.toggle('on', k === sk));
 
     /* --- which form, and where does it stand? --- */
-    let T = null, stag = .62, turb = 1, pad = null;
+    let T = null, stag = .62, turb = 1, pad = null, bx = null;
     if (C.id === 'start' || (inFin && out < .30)) {
       if (fin < .50 && !out) { const zoom = mix(M ? 1.5 : 2.35, 1, ease(span(fin, .10, .40))); T = { name: 'wall', M: E.compose(smooth.mx * -10, smooth.my * 10 - (pre ? 1 - ease(span(pre, .5, 1)) : 0) * VH * .5, 0, zoom, 0, 0, 0), P: span(fin, 0, .34) * 1.15, size: zoom }; }
       else { const r = Math.min(VW * (M ? .62 : .44), VH * .62); T = { name: 'sun', M: E.compose(0, 0, 0, r, -smooth.my * .10, smooth.mx * .12, 0), P: f('sun', ease(span(fin, .56, .80)), 5), size: r * (PITCH.sun || .0043) * 1.85 }; stag = .5; }
       if (!E.ready[T.name]) T = null;
     } else if (introT >= 0) {
-      const n = C.id === 'services' ? $('button', rows[active]).dataset.shape : C.form, d = S - C.D; let P = 1;
+      const n = C.id === 'services' ? $('button', rows[active]).dataset.shape : C.form; let P = 1;
       const seq = REDUCED ? 99 : E.A.name === n ? E.since : 0; // seconds this form has been up
-      if (n === 'ogi') P = cP; else if (n === 'kitsune') P = clamp((seq - .9) / 2.6, 0, 1.02); else if (n === 'katana') P = f('draw', ease(inn('arrive', .04, .62)), 9); else if (n === 'mizuhiki') P = clamp((seq - .3) / 2.8, 0, 1.02); else if (n === 'wordmark') P = f('word', 1.02, 1.1);
+      if (n === 'ogi') P = cP; else if (n === 'kitsune') P = clamp((seq - .5) / 2.2, 0, 1.02); else if (n === 'katana') P = f('draw', ease(inn('arrive', .32, .56)), 9); else if (n === 'mizuhiki') P = clamp((seq - .3) / 2.8, 0, 1.02); else if (n === 'wordmark') P = f('word', 1.02, 1.1);
       else if (n === 'kendama') P = f('ken', span(stp, .24, .42) + span(stp, .58, .76), 8);
-      else if (n === 'kabuto') P = f('part', C.i ? 0 : ease(span(h, .42, .60)) * (1 - ease(span(h, .70, .92))), 8);
-      if (E.ready[n]) {
-        if (C.lay === 'poster') { // from the wall of the poster down onto the road
-          const w = M ? VW * .84 : VW * .40, hh = M ? VH * .325 : VH * .66, px = M ? 0 : VW * .235, sp = d + VH * mix(M ? .36 : .42, .12, tilt), q = road(sp);
-          pad = [px, S - sp, Math.min(w, hh) * .52]; T = place(n, px, q.y, q.z + 70 * (1 - tilt) + 34 * U * tilt, w, hh, P, mix(1, .80, ease(span(P, 0, .8))), tilt);
-        } else {
-          const stack = C.lay !== 'L' && C.lay !== 'R', top = C.h * (C.fit || 1); let sp = 150 * U, w = C.fw, hh = Math.min(VH * .66, w * 1.22), px = C.fx;
-          if (stack) { sp = Math.min(top / .62 + 40, 1500 * U); const q0 = road(sp), k = 1500 / (1500 - q0.z); px = 0; w = Math.min(VW * .90, RW * 1.7) / k; hh = clamp((VH / 2 - 64) / k - Math.max(q0.y, (Y0 + top) / k), 90, VH * .7); }
-          const q = road(d + sp); pad = [px, S - (d + sp), Math.min(w, hh * 1.3) * .5];
-          T = place(n, px + q.x, q.y, q.z + (stack ? 0 : 20), w, hh, P, 1, 1);
-        }
-      }
+      else if (n === 'kabuto') P = f('part', C.i || REDUCED ? 0 : ease(span(p, .50, .82)), 8);
+      if (E.ready[n]) { bx = formBox(C, n); pad = [bx.x, bx.D, bx.r]; T = place(n, bx, P, n === 'kabuto' ? mix(1, .84, ease(span(P, 0, .8))) : 1); }
     }
     if (C.id !== 'footer') smooth.word = 0;
     R.pad.fill(0); if (pad) R.pad.set([pad[0], pad[1], pad[2], span(E.since, .2, 1.1) * tilt], 0);
-    const pr = road(pad ? S - pad[1] : 0), lightRoad = !C.light && !(T && T.name === 'sun'), onx = pad ? pad[0] * (C.lay === 'poster' ? 1 : .35) : 0;
-    E.pad = { o: rolled([onx, pr.y, pr.z]), n: rolled([0, pr.ny, pr.nz]), r: C.lay === 'poster' ? Math.min(VW * .5, VH * .75) : Math.max(RW * 1.15, VH * .66), c: C.c };
-    E.stag = REDUCED ? 0 : stag; E.turb = REDUCED ? 0 : turb; E.k = REDUCED ? 400 : 40;
+    const pr = road(pad ? pad[1] - S : 0), lightRoad = C.id === 'start' && !(T && T.name === 'sun');
+    E.pad = { o: [pad ? pad[0] * mix(.35, 1, cine) + pr.x : 0, pr.y, pr.z], n: [0, pr.ny, pr.nz], r: Math.max(RW * 1.15, VH * .72), c: C.c };
+    E.stag = REDUCED ? 0 : stag * (C.id === 'services' && cine > .5 ? .55 : 1); E.turb = REDUCED ? 0 : turb; E.k = REDUCED ? 400 : 40;
     E.target(T); const name = T ? T.name : null; if (name !== lastForm) { if (name) { forms++; $('#visits').textContent = forms; sound.form(LAYERS.indexOf(name)); } lastForm = name; if (REDUCED) E.snap = 1; }
     E.ink = lightRoad ? INKD : INKL;
     if (pad && !REDUCED) { if (landed !== name && E.since > .95) { landed = name; E.pulse(pad[0], pad[1], .8); } if (name === 'taiko' && E.since > 1) { const q = E.time * .62, b = (q % 1) * 8, k = Math.floor(q) * 5 + [0, 2, 4, 5, 6].filter(v => v <= b).length; if (k !== beat) { if (beat >= 0) { E.pulse(pad[0], pad[1], .6); sound.drum(.7); } beat = k; } } else beat = -1; } if (landed !== name) landed = '';
     E.dim = mix(E.dim, name === 'sun' ? mix(1.12, .92, ease(span(fin, .78, .90))) : 1, .2);
+
+    /* --- the red bead: asleep in the helmet, then always a little ahead --- */
+    {
+      const w = E.time, q = E.one, atTop = A.id === 'top' && !t, hide = REDUCED || introT < 0 || at >= 10 || (atTop && p < .70); let g = [RW * .30 * Math.sin(S / (430 * U)), (46 + 150 * Math.abs(Math.sin(S / (300 * U)))) * U, 420 * U];
+      if (bx) { // round the form when there is one, ahead on the road when there is not
+        const a = w * .62, k = t > 0 ? t > .10 ? ease(span(t, .72, 1)) : 1 - ease(span(t, 0, .10)) : 1, wr = Math.max(bx.ew * 1.22, 120 * U), o = [bx.x + Math.cos(a) * wr, bx.eh * (1.05 + .55 * Math.sin(w * .83)) + 20 * U, bx.D - S + Math.sin(a) * wr * .8 - 20 * U]; if (C.lay === 'L') o[0] = Math.max(o[0], mix(C.cx + C.w / 2 + 34 * U, -9999, cine)); else if (C.lay === 'R') o[0] = Math.min(o[0], mix(C.cx - C.w / 2 - 34 * U, 9999, cine)); g = g.map((v, j) => mix(v, o[j], k)); // never in front of the words
+        if (atTop) { const o2 = [bx.x, bx.eh * 1.9, bx.D - S], u = ease(span(p, .74, .92)); g = g.map((v, j) => mix(o2[j], v, u)); }
+      }
+      if (hide) { g.forEach((v, j) => { one[j] = v; }); trail.length = 0; } else { const e = 1 - Math.exp(-dt * 5.5); g.forEach((v, j) => { one[j] += (v - one[j]) * e; }); trail.unshift([one[0], one[1], S + one[2]]); if (trail.length > 48) trail.length = 48; }
+      q.fade = f('one', hide ? 0 : 1, 7); q.n = trail.length; trail.forEach((v, j) => { const c = on(v[0], v[1], v[2] - S), near = Math.hypot(c[0] - live.e[0], c[1] - live.e[1], c[2] - live.e[2]) / live.z; q.data.set([...c, Math.min(34 * U, near * VH * .000028) * (j ? .44 * Math.pow(1 - j / 48, 1.3) : 1)], j * 4); }); q.at.set([one[0], S + one[2], one[1], q.fade]);
+    }
+
+    /* --- letterbox and subtitles --- */
+    root.style.setProperty('--cine', (REDUCED ? 0 : K.film).toFixed(3)); K.first = (A.id === 'top' ? REDUCED ? 1 - at : 1 - span(p * A.hold, .22, .62) : 0) * (M ? -1 : 1); let say = '', tag = '', sv = 0;
+    if (!REDUCED && introT >= 0) {
+      if (t > 0 && B && !fly) { say = B.way; sv = Math.min(span(t, .20, .32), 1 - span(t, .80, .92)); }
+      else if (shot) { const k = i ? shot.k : shot.k - 1, late = shot.k === A.shots.length - 1 && A.read; say = A.lines[k] || ''; if (i && !k) tag = 'Day ' + dayOf(A.D); sv = Math.min(span(shot.u, .02, .14), 1 - span(shot.u, late ? .50 : .88, late ? .66 : 1)); }
+    }
+    if (say !== sub.say || tag !== sub.tag) { sub.say = say; sub.tag = tag; $('span', subEl).textContent = say; $('small', subEl).textContent = tag; } subEl.style.opacity = say ? sv.toFixed(3) : 0; root.style.setProperty('--say', say ? sv.toFixed(3) : 0);
 
     /* --- pointer --- */
     if (mouse.live) { const vx = (mouse.x - mouse.px) / dt, vy = (mouse.y - mouse.py) / dt; mouse.vx = mix(mouse.vx, clamp(vx, -3000, 3000), .3); mouse.vy = mix(mouse.vy, clamp(vy, -3000, 3000), .3); mouse.px = mouse.x; mouse.py = mouse.y; mouse.tx = mouse.x / VW * 2 - 1; mouse.ty = mouse.y / VH * 2 - 1; } else { mouse.vx *= .9; mouse.vy *= .9; }
@@ -373,15 +521,16 @@
     E.ptr = mouse.live ? [mouse.x - VW / 2, VH / 2 - mouse.y, mouse.vx, -mouse.vy] : [9999, 9999, 0, 0]; const wallish = name === 'wall' || name === 'sun';
     E.ptrF = REDUCED ? 0 : mouse.down ? 26000 : (wallish ? 1500 : 1900) + mouse.speed * 6500; E.ptrR = mouse.down ? 150 : 58 + mouse.speed * 34; E.ptrS = REDUCED ? 0 : Math.max(mouse.speed * .8, mouse.down * .9);
     cur.style.transform = `translate(${mouse.x}px,${mouse.y}px)`; cur.classList.toggle('down', !!mouse.down);
-    sound.wind(clamp(Math.abs(vel) / 5000, 0, .6));
+    sound.wind(clamp(Math.abs(vel) / 5000 + smooth.quake * .5 + (C.id === 'longview' ? .15 * cine : 0), 0, .8));
 
     /* --- frame: index, leader lines, label, dock --- */
     const showFinal = inFin && fin > .80 && out < .1; if (fcta.classList.contains('on') !== showFinal) fcta.classList.toggle('on', showFinal);
-    if (hud !== at) { hud = at; STOPS.forEach(s => { if (s.link) s === C ? s.link.setAttribute('aria-current', 'true') : s.link.removeAttribute('aria-current'); }); where[0].textContent = C.name; where[1].textContent = `${at + 1} of ${STOPS.length}`; }
-    const night = i === 0 ? tilt > .55 : inFin ? pF > .5 : pre ? tilt > .5 : true; root.style.setProperty('--nav', night || !sheet.hidden ? '#fff' : '#1c1b1d'); root.style.setProperty('--bar', night && (!inFin || out > .05) ? '#0b0b0c' : inFin && !night ? '#f7f6f6' : 'transparent');
-    index.classList.toggle('off', tilt < .6 || R.fade < .5); dock.classList.toggle('off', introT < 0 || (inFin && fin > .02 && out < .1));
-    const settled = Math.abs(S - C.D) < 260 * U && tilt > .9 && R.fade > .9, desk = VW > 1180, blend = C.light ? 'normal' : 'difference'; if (linesEl.style.mixBlendMode !== blend) linesEl.style.mixBlendMode = blend;
-    const cA = f('call', settled && T && T.box && !M && C.lay !== 'wide' && E.since > .7 ? 1 : 0, 8), lA = f('line', settled && desk && C.link && C.r > .9 ? 1 : 0, 8);
+    if (hud !== at) { hud = at; STOPS.forEach(s => { if (s.link) s === C ? s.link.setAttribute('aria-current', 'true') : s.link.removeAttribute('aria-current'); }); where[0].textContent = C.name; }
+    { const d = clamp(dayOf(t ? S : A.D), 0, 365); if (d !== dayWas) { dayWas = d; where[1].textContent = `Day ${d} of 365`; } }
+    const paperish = (inFin && pF < .5 && !out) || pre > .86; root.style.setProperty('--nav', !paperish || !sheet.hidden ? '#fff' : '#1c1b1d'); root.style.setProperty('--bar', paperish ? '#f7f6f6' : inFin || cine > .5 ? 'transparent' : '#0b0b0c');
+    index.classList.toggle('off', cine > .35 || pre > 0 || tilt < .6 || R.fade < .5); dock.classList.toggle('off', introT < 0 || (inFin && fin > .02 && out < .1));
+    const settled = cine < .04 && t === 0 && tilt > .9 && R.fade > .9, desk = VW > 1180, inkMode = C.light ? 'normal' : 'difference'; if (linesEl.style.mixBlendMode !== inkMode) linesEl.style.mixBlendMode = inkMode;
+    const cA = f('call', settled && T && T.box && !M && C.lay !== 'wide' && E.since > .7 ? 1 : 0, 8), lA = f('line', settled && desk && C.link && C.up > .98 ? 1 : 0, 8);
     if (T && T.box && cA > .01) { // the label and its line up to the form
       const b = T.box; if (noteK !== name) { noteK = name; $('b', call).textContent = CALLS[name][0]; $('span', call).textContent = CALLS[name][1]; call.w = call.offsetWidth; }
       const side = C.lay === 'R' ? -1 : 1, tp = toScreen(b[0] + side * b[3] * b[5][0], b[1] + b[4] * b[5][1], b[2]), lx = clamp(tp[0] + side * 40 - (side < 0 ? call.w : 0), desk ? 150 : 14, VW - call.w - 14), ly = Math.max(70, tp[1] - 74), jx = side < 0 ? lx + call.w - 12 : lx + 12;
@@ -398,14 +547,16 @@
     E.inks.length = 0;
     for (const k of inks) {
       if (!k.g) continue; const s = k.stop;
-      if (!s) { k.in = REDUCED ? +showFinal : clamp(showFinal ? k.in + dt / 1.2 : k.in - dt * 1.6, 0, 1); if (k.in <= 0) continue; const r = k.el.getBoundingClientRect(); k.M = snap(flip(r.left - VW / 2, VH / 2 - r.top, 0)); E.inks.push(k); continue; }
-      const d = s.d, hero = s.lay === 'poster', lying = hero ? tilt : 1 - s.r;
-      if (!s.live || d < -900 * U || d > 2300 * U) { k.in = 0; if (k.set) { k.set = false; k.el.classList.remove('set'); } continue; }
-      if (!hero) k.in += dt / 1.1; else if (it > .35) k.in += dt / 1.35; if (REDUCED) k.in = 1; k.in = Math.min(k.in, 1); k.out = REDUCED ? 0 : span(d, 1100 * U, 2100 * U);
-      k.thick = hero ? 46 * U * tilt : mix(4, 20, lying) * U; k.alpha = mix(k.alpha, k.set ? 0 : 1, .12); if (k.alpha < .01) continue; k.layers = hero ? (tilt > .02 ? 9 : 1) : lying > .02 ? 5 : 3; if (E.count < N * .8) k.layers = Math.min(k.layers, 3);
-      k.tilt = hero ? Math.min(1, tilt * 8) : 1; k.M = mul(s.M, flip(-s.w / 2 + k.ox, s.h - k.oy, k.thick)); E.inks.push(k);
-      if (hero && !tilt) snap(k.M);
-      const set = !hero && k.in >= 1 && s.r > .55; if (k.set !== set) { k.set = set; k.el.classList.toggle('set', set); }
+      if (!s) { k.flat = true; k.in = REDUCED ? +showFinal : clamp(showFinal ? k.in + dt / 1.2 : k.in - dt * 1.6, 0, 1); if (k.in <= 0) continue; const r = k.el.getBoundingClientRect(); k.M = snap(flip(r.left - VW / 2, VH / 2 - r.top, 0)); E.inks.push(k); continue; }
+      if (s.lay === 'poster') { // the title is on the lens, not on the road, and blows away when the film starts
+        k.flat = true; k.out = A === s ? REDUCED ? 0 : span(p * s.hold, .20, .95) : 1; if (it > .35) k.in += dt / 1.35; if (REDUCED) k.in = 1; k.in = Math.min(k.in, 1); if (k.out >= 1 || (REDUCED && at)) continue;
+        k.thick = 0; k.layers = 1; k.tilt = 0; k.alpha = 1; k.M = snap(flip(-VW / 2 + k.ox, VH / 2 - k.oy, 0)); E.inks.push(k); continue;
+      }
+      if (!s.live || s.up < .5) { k.in = 0; k.alpha = 1; if (k.set && !s.live) { k.set = false; k.el.classList.remove('set'); } continue; }
+      if (!k.set && s.up > .86) k.in += dt / 1.0; if (REDUCED) k.in = 1; k.in = Math.min(k.in, 1); k.out = 0;
+      k.thick = 4 * U; k.alpha = mix(k.alpha, k.set ? 0 : 1, .12); if (k.alpha < .01 || k.in <= 0) continue; k.layers = 3;
+      k.tilt = 1; k.M = mul(s.M, flip(-s.w / 2 + k.ox, s.h - k.oy, k.thick)); E.inks.push(k);
+      if (!k.set && k.in >= 1) { k.set = true; k.el.classList.add('set'); }
     }
 
     stand(); E.frame(dt); quality(raw);
@@ -416,7 +567,7 @@
   function quality(raw) {
     if (document.hidden || raw > .3 || introT < 0 || E.time - introT < 3 || params.has('fixed')) return; qa += raw; qn++;
     if (qn < 50) return; const avg = qa / qn; qa = qn = 0; if (cooldown-- > 0) return;
-    if (avg > .0235) { if (DPR() * dprK > 1.25) { dprK = Math.max(.6, dprK * .8); size(); } else if (E.mirrorOn) E.mirrorOn = false; else if (DPR() * dprK > 1.05) { dprK = Math.max(.6, dprK * .8); size(); } else if (E.count > N * .34) E.count = Math.round(E.count * .78); cooldown = 1; }
+    if (avg > .0235) { if (DPR() * dprK > 1.25) { dprK = Math.max(.6, dprK * .8); size(); } else if (E.mirrorOn) E.mirrorOn = false; else if (E.lensOn && avg > .030) E.lensOn = false; else if (DPR() * dprK > 1.05) { dprK = Math.max(.6, dprK * .8); size(); } else if (E.count > N * .34) E.count = Math.round(E.count * .78); cooldown = 1; }
   }
   const size = () => E.resize(root.clientWidth, innerHeight, Math.max(1, DPR() * dprK));
 
