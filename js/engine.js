@@ -1,10 +1,10 @@
-/* KaiŹen — particle engine (WebGL2, no dependencies).
+/* KaiŹen — bead engine (WebGL2, no dependencies).
 
-   One buffer of N particles lives for the whole visit. Each frame a transform-feedback pass
-   springs every particle towards its place in the current form; changing form only changes
-   where that place is. Nothing is created, destroyed or cross-faded.
+   One field of N identical beads lives for the whole visit. Each frame a transform-feedback pass springs
+   every bead towards its place in the current form; changing form only changes where that place is.
+   Every form has its own mechanism (animate) and its own way of being put together (order, flight).
 
-   Passes: runway surface → shadows → roadside → slabs → field → lettering.
+   Passes: light depth → mirror image → runway → roadside → slabs → field → lettering.
    World units are CSS pixels, origin at the centre of the viewport, y up, z towards the viewer.
 
    The runway is one curved strip. Its side profile (height and depth for every distance along the
@@ -13,308 +13,351 @@
   'use strict';
 
   const CAM = 1500, DEPTH = 5600; // camera distance and depth range in px
+  const HEAD = `#version 300 es
+  precision highp float; precision highp int; precision highp sampler2DArray; precision highp sampler2D;`;
 
-  const GLSL_COMMON = `#version 300 es
-  precision highp float; precision highp int; precision highp sampler2DArray;
-  float hash(float n){ return fract(sin(n*12.9898)*43758.5453); }
-  vec3 flow(vec3 p, float t){
-    vec3 a = vec3(sin(p.y*1.7+t)+sin(p.z*1.3-t*.7), sin(p.z*1.6+t*.9)+sin(p.x*1.4-t*.8), sin(p.x*1.8-t*.6)+sin(p.y*1.2+t*1.1));
-    vec3 q = p*2.3+a;
-    return a*.5 + .5*vec3(sin(q.y-t),sin(q.z+t),sin(q.x-t*1.3));
-  }`;
-
-  const SIM_VS = GLSL_COMMON + `
+  const SIM_VS = HEAD + `
   uniform sampler2DArray tPos, tNrm, tCol;
   uniform int uW, uLayerA, uLayerB, uModeA, uModeB;
   uniform mat4 uMA, uMAp, uMB, uMBp;
-  uniform float uPA, uPAp, uPB, uSzA, uSzB, uTime, uDt, uSince, uStag, uTurb, uK, uFollow, uAmbient, uPtrR, uPtrF, uSnap;
-  uniform vec2 uRes; uniform vec3 uInk; uniform vec4 uPtr; uniform vec4 uShock; uniform vec2 uSweep;
-  layout(location=0) in vec4 aPos;  // xyz, size
-  layout(location=1) in vec4 aVel;  // xyz, sprite*256+aux
-  layout(location=2) in vec4 aCol;  // rgb, settle
+  uniform float uPA, uPAp, uPB, uSzA, uSzB, uTime, uDt, uBack, uSince, uStag, uTurb, uK, uFollow, uPtrR, uPtrF, uSnap, uJolt;
+  uniform vec2 uRes; uniform vec3 uInk; uniform vec4 uPtr, uShock; uniform vec3 uWh[9];
+  layout(location=0) in vec4 aPos;  // xyz, size in px
+  layout(location=1) in vec4 aVel;  // xyz, material
+  layout(location=2) in vec4 aCol;  // rgb, settled
   layout(location=3) in vec4 aNrm;  // xyz, lit
   out vec4 oPos; out vec4 oVel; out vec4 oCol; out vec4 oNrm;
 
+  float hash(float n){ return fract(sin(n*12.9898)*43758.5453); }
   mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,s,-s,c); }
+  float ss(float a,float b,float x){ return smoothstep(a,b,x); }
+  float drop(float x){ x=clamp(x,0.,1.); return x<.62 ? 1.-pow(x/.62,2.) : .10*sin((x-.62)/.38*3.14159)*(1.-(x-.62)/.38); } // falls, bounces once
+  vec3 flow(vec3 p, float t){ vec3 a=vec3(sin(p.y*1.7+t)+sin(p.z*1.3-t*.7),sin(p.z*1.6+t*.9)+sin(p.x*1.4-t*.8),sin(p.x*1.8-t*.6)+sin(p.y*1.2+t*1.1)); vec3 q=p*2.3+a; return a*.5+.5*vec3(sin(q.y-t),sin(q.z+t),sin(q.x-t*1.3)); }
+  vec3 coil(float u){ float R=.80+.07*sin(u*.5+1.); return vec3(R*1.08*cos(u), R*.92*sin(u), .36*sin(u*.5)+.05*sin(u*2.3)); } // the dragon's flight path
+  const vec3 PART[18]=vec3[18](vec3(0.,-.16,0.),vec3(0.,.34,0.),vec3(0.,.70,0.),vec3(0.,.16,.62),vec3(0.,.10,-.34),vec3(0.,.02,-.48),vec3(0.,-.06,-.62),vec3(0.,-.14,-.76),vec3(0.,-.22,-.90),vec3(-.52,.06,.16),vec3(.52,.06,.16),vec3(.46,.42,.34),vec3(-.46,.42,.34),vec3(0.,.30,.96),vec3(0.,-.10,.70),vec3(0.),vec3(0.,0.,.10),vec3(0.,-.34,.34));
 
-  // moves a stored point to where it is right now in its own form's animation
-  void animate(int mode, float P, float t, float aux, float seed, inout vec3 p, inout vec3 n, inout float sz, inout vec3 col, inout float code){
-    if(mode==1){ // koi: bend a straight fish around a circle and swim
-      if(aux>254.5){ float r=length(p.xy); p.z += .012*sin(r*30.-t*3.); sz*=.6+.5*sin(r*22.-t*2.4+seed*2.); return; }
-      float f = step(127.5,aux), w = (aux-f*128.)/120., s=p.x;
-      float R=.60, ang = f*3.14159 + t*.42 + .10*sin(t*.7+f*2.) - s*.98/R*.92;
-      float sway = sin(s*4.6 - t*3.4 + f*1.3);
-      float lat = p.y*.86 + sway*(.012+.085*s*s) + w*.035*sin(t*2.6+p.y*14.+s*8.);
-      float r = R + lat; float c=cos(ang), q=sin(ang);
-      vec3 tng=vec3(-q,c,0.), rad=vec3(c,q,0.);
-      p = rad*r + vec3(0.,0.,p.z*.86 + .05*sin(t*.8+f*3.) + w*.03*sin(t*3.+s*12.));
-      n = normalize(-tng*n.x + rad*n.y + vec3(0.,0.,n.z));
-    } else if(mode==2){ // crane: wings beat, body answers
-      float side = aux>127.5 ? -1. : 1., w = mod(aux,128.)/127.;
-      float b = sin(t*1.7), a = side*(.10+.46*b)*(.25+.75*w);
-      if(w>.03){ p.yz = rot(a)*p.yz; n.yz = rot(a)*n.yz; }
-      p.y += -.055*b + .03*sin(t*.6);
-    } else if(mode==3){ // wave: breathing swell, spray hangs and falls
-      float k=sin(t*.55); p.x += .035*k*(p.y+.6); p.y += .016*sin(p.x*3.+t*1.1);
-      if(aux>60.){ float w=(aux-60.)/190., l=fract(seed+t*.10); p.y += w*(.22*l-.55*l*l); p.x += w*.30*l; sz*=1.-l*l; }
-      else if(aux>30.) p.xy += .010*vec2(sin(t*1.3+p.z*9.),cos(t*1.6+p.z*7.));
-    } else if(mode==4){ float w=aux/255.; p.x += w*w*.022*sin(t*.9+p.y*2.); p.z += w*w*.016*sin(t*.7+p.x*3.); p.y += w*.004*sin(t*2.3+seed*6.28); }
-    else if(mode==5){ // days: a column exists once its day has been lived
-      float on = smoothstep(0.,.012,P*1.02-aux/250.*1.); float h=p.y+.52; if(aux>.5||h>.002){ p.y = -.52 + h*on; sz*=mix(.0,1.,smoothstep(0.,.4,on)); }
-    } else if(mode==6){ // bowl: rigid shards; P=0 whole, 1 broken; seams only exist once repaired
-      float gold = step(127.5,aux), id = aux-gold*128.;
-      if(id>126.5){ float a=t*.10+seed*.5; p.xz = rot(a)*p.xz; p.y += .05*sin(t*.5+seed*20.); return; }
-      vec3 c = vec3(hash(id*3.1+1.)-.5, hash(id*5.7+2.)-.35, hash(id*7.3+4.)-.5);
-      float e = P*P*(3.-2.*P);
-      vec3 mid = vec3(p.x,p.y,p.z); vec3 dir = normalize(vec3(cos(id*2.399),.15+c.y,sin(id*2.399)));
-      vec3 pv = vec3(cos(id*2.399)*.72, mix(-.3,.45,fract(id*.37)), sin(id*2.399)*.72);
-      vec3 q=p-pv; mat2 r1=rot(e*c.x*3.2), r2=rot(e*c.z*3.2); q.xy=r1*q.xy; q.yz=r2*q.yz; n.xy=r1*n.xy; n.yz=r2*n.yz;
-      p = pv+q+dir*e*(.20+.42*abs(c.x))+vec3(0.,.05*e*sin(t*.8+id),0.);
-      if(gold>.5) sz*=1.-smoothstep(.02,.30,P);
-    } else if(mode==7){ // daruma: pupils are painted from the middle out
-      if(aux>.5){ float r = aux>100.5 ? smoothstep(.5,1.,P) : smoothstep(0.,.5,P); float o = mod(aux-1.,100.)/79.; float on=smoothstep(o-.08,o+.02,r*1.12-.08); sz*=on; p.z += (1.-on)*.25; }
-    } else if(mode==8){ if(aux>254.5) p.y += mix(-.75,.0,smoothstep(0.,1.,P)); else if(aux>253.5) p.x += .10*sin(t*.12+p.z*7.); }
-    else if(mode==9){ // ensō: one stroke, drawn by P
-      float o=aux/255.; float on=smoothstep(o-.02,o+.03,P*1.06); sz*=on; p.z += (1.-on)*.5; p.xy*=1.+(1.-on)*.25; p.z += .02*sin(t+aux*.05);
-    } else if(mode==10){ // text wall
-      float hi = step(.8,col.r)*step(col.b,.3);
-      if(hi>.5){ float on=smoothstep(0.,.12,P*1.4-.05-aux*.0001-clamp(p.x/420.+.5,0.,1.)*.16); col=mix(uInk,col,on); }
-      else {
-        float d=length(p.xy/vec2(900.,520.)), ap = .16+seed*.30+d*.10, on=smoothstep(ap,ap+.10,P);
-        if(on<.999 && seed*7.-floor(seed*7.)<.75){ float k=floor(t*9.+seed*50.); float g=hash(k+seed*91.); aux = g<.5 ? floor(35.+g*24.) : aux; }
-        sz*=on; col=mix(uInk,vec3(.55),.42+.35*hash(seed*17.));
-      }
-      code = 15.*256.+aux;
-    } else if(mode==11){ // picture: the water is alive
-      if(aux>.5){ float d=aux/255.; p.x += 5.*d*sin(p.y*.09*(1.6-d)+t*1.5); col*= .90+.22*sin(p.y*.35+t*2.2+sin(p.x*.02)*3.); }
-    } else if(mode==12){ if(aux>250.){ p.x += .010*sin(p.y*60.+t*1.6)+.006*sin(p.z*22.-t*1.3); sz*=.8+.35*sin(p.z*18.+p.x*6.-t*1.9); } }
-    else if(mode==13){ if(aux>254.5){ float e=1.-smoothstep(.55,1.,P); p.y+=e*1.1; p.x+=e*.6; p.z+=e*.6; } else { float o=aux/255.; float e=1.-smoothstep(o*.55,o*.55+.35,P); p.y -= e*.5; p.z += e*(hash(seed*31.)-.5)*1.2; sz*=1.-e; } }
+  // moves a stored point to where it is right now in its own form's mechanism. P: driven by the scroll. e: seconds since the form was called
+  void animate(int mode, float P, float t, float e, float aux, float seed, inout vec3 p, inout vec3 n, inout float sz, inout vec3 col){
+    if(mode==1){ // kabuto: an exploded drawing that goes back together, part by part
+      int id=int(aux+.5); vec3 d=PART[min(id,17)]; float k=float(id)/17., x=ss(k*.35,k*.35+.65,P);
+      float a=x*(d.x*.7+(id>3&&id<9?0.:.0)); p.xz=rot(a)*p.xz; n.xz=rot(a)*n.xz; p+=d*x; p.y+=.012*sin(t*1.1+k*5.)*(x+.0);
+      if(id==16) col*=.75+.45*sin(t*1.7)*sin(t*.63);
+    } else if(mode==2){ // kumiko: each strip of hinoki slides into its joint, then the lattice breathes in rings
+      if(aux>2.5){ float o=(aux-14.)/216., x=1.-ss(o*1.5,o*1.5+.7,e), sg=mod(aux,2.)<1.?1.:-1.; p.z+=sg*x*1.1+.050*pow(max(0.,sin(o*5.2-t*1.25)),3.); sz*=1.-ss(.75,1.,x); }
+    } else if(mode==3){ // ogi: the bundle sweeps round and leaves one rib behind for each day
+      if(aux>3.5){ float d=(aux-4.)/250.*364., day=P*365., q=max(0.,d-day)/365.*12.56637, L=pow(1.01,day-364.), zm=pow(max(L,.02),-.62); if(d>day){ float f=pow(1.01,day-d); p.xy*=f; sz*=max(f,.35); } p.xy*=zm; sz*=zm; mat2 r=rot(q); p.xy=r*p.xy; n.xy=r*n.xy; p.z+=.022*sin(d*.10-t*1.6)*ss(0.,60.,day-d)*length(p.xy); }
+    } else if(mode==4){ // kitsune: a white mask, painted stroke by stroke
+      if(aux>248.5){ float w=clamp(.35-p.y,0.,1.5); p.x+=w*w*.055*sin(t*1.5+sign(p.x)); p.z+=w*w*.06*sin(t*1.15); }
+      else if(aux>.5){ float on=ss(aux/250.-.02,aux/250.+.015,P*1.04); col=mix(vec3(.97,.95,.91),col,on); p.z+=.012*on*(1.-ss(aux/250.,aux/250.+.12,P*1.04)); }
+    } else if(mode==5){ // pagoda: storeys are lowered on to each other; loose joints let every floor sway against the next
+      float f=floor(aux/40.+.01); if(aux>.5){ p.y+=1.5*drop((e-.15-f*.30)/.62); float s=(.0045+.050*uJolt)*(f+.6); p.x+=s*sin(t*2.1-f*1.5); p.z+=s*.6*cos(t*1.7-f*1.5); float a=.4*s*sin(t*2.1-f*1.5+1.); p.xz=rot(a)*p.xz; n.xz=rot(a)*n.xz; }
+    } else if(mode==6){ // karakuri: a dead-beat movement; every wheel turns at the ratio its teeth demand
+      float T=floor(t*1.25)+ss(0.,.30,fract(t*1.25)); int id=int(aux+.5); if(id>0){ vec3 w=id>9?vec3(0.,0.,1.):uWh[id-1]; float a=-T*.1308997*w.z*(id>9?3.:1.); mat2 r=rot(a); p.xy=w.xy+r*(p.xy-w.xy); n.xy=r*n.xy; }
+    } else if(mode==7){ // ryu: a straight dragon threaded along a coil around its pearl
+      if(aux>254.5){ p*=1.+.05*sin(t*2.); p.y+=.05*sin(t*.9); return; }
+      if(aux>.5&&aux<100.5){ float w=aux/100.; p.y+=w*.075*sin(p.x*7.-t*4.2+p.z*3.); p.z+=w*.085*sin(p.x*5.-t*3.3+1.7*sign(p.z)); }
+      else if(aux>100.5){ float a=.30*sin(t*2.2+floor((aux-101.)/10.)*1.6); p.x+=a*p.y*-.5; }
+      float u=-t*.42+p.x/.80; vec3 c=coil(u), X=normalize(coil(u+.03)-coil(u-.03)), Y=normalize(vec3(c.xy,.42)); Y=normalize(Y-X*dot(X,Y)); vec3 Z=cross(X,Y);
+      c+=Y*.055*sin(p.x*2.8-t*2.6)*ss(.1,1.4,p.x); p=c+Y*p.y+Z*p.z; n=normalize(X*n.x+Y*n.y+Z*n.z);
+    } else if(mode==8){ // katana: one draw, along the curve of its own blade
+      if(aux>.5){ float dy=P*1.17, y=p.y; p.y+=dy; p.x+=.105*(pow((y-.10)/1.25,2.)-pow((min(y+dy,1.6)-.10)/1.25,2.))*.55; if(aux<200.5){ float g=fract(t*.22)*3.2-1.; col+=vec3(.9)*exp(-pow((p.y-g-p.x*1.6)*7.,2.)); } }
+    } else if(mode==9){ // taiko: don, don, doko-don. The skin rings, the shell answers
+      float bar=t*.62, b=fract(bar)*8.; float h[5]=float[5](0.,2.,4.,5.,6.); float last=-2., next=8.; int li=4, ni=0; for(int i=0;i<5;i++){ if(h[i]<=b){ last=h[i]; li=i; } } for(int i=4;i>=0;i--) if(h[i]>b){ next=h[i]; ni=i; }
+      float ago=(b-last)/.62/8., s1=mod(float(li),2.), s2=mod(float(ni),2.);
+      if(aux>.5&&aux<1.5){ float r=length(p.xy); p.z+=.040*exp(-ago*5.5)*cos(r*17.-ago*46.)*(1.-ss(.50,.60,r)); n=normalize(n+vec3(normalize(p.xy+1e-4)*.55*exp(-ago*5.5)*sin(r*17.-ago*46.),0.)); }
+      else if(aux>200.5){ float me=aux-201., sg=me<.5?-1.:1.; float up=0.; if(abs(s1-me)<.5) up=max(up,.85*ss(0.,.22,ago)*(1.-0.)); else up=.85; if(abs(s2-me)<.5) up=min(up,.85*ss(.0,.75,next-b)); vec3 c=vec3(sg*.62,-.30+.05*sg,1.12); p-=c; mat2 r=rot(up); p.yz=transpose(r)*p.yz; n.yz=transpose(r)*n.yz; p+=c; }
+      else if(aux>1.5) p*=1.+.010*exp(-ago*9.);
+    } else if(mode==10){ // shinkansen: brakes in from the distance, sleepers keep running beneath
+      float v=exp(-e*1.25), far=-26.*v*v; if(aux>254.5){ p.z+=mod(t*(.62+2.5*uJolt)+18.*v,.172); sz*=ss(-2.75,-2.4,p.z)*(1.-ss(1.24,1.36,p.z)); } else { p.z+=far; p.x+=.004*sin(t*7.+p.z); sz*=ss(-9.,-5.,p.z); if(aux>.5) col*=.72+.55*ss(.2,1.,sin(p.z*3.6+t*2.8)); }
+    } else if(mode==11){ // karesansui: the rake goes round for ever, wind softens what it left behind
+      float a=t*.075; if(aux>254.5){ mat2 r=rot(a*6.28318); p.xz=r*p.xz; n.xz=r*n.xz; }
+      else if(aux>.5){ float age=fract(a-(aux-1.)/249.), k=ss(.0,.022,age)*(1.-.92*ss(.80,.995,age)); p.y*=k; n=normalize(vec3(n.x*k,n.y,n.z*k)); col=mix(vec3(.90,.87,.80),col,k); }
+    } else if(mode==12){ // mizuhiki: five cords tied in a single run, light running along them
+      float o=aux/254., h=P*1.04; sz*=ss(o-.004,o+.004,h); p.z+=.10*sin(t*.9+o*12.566)*.35; col+=vec3(1.,.9,.7)*.55*exp(-pow((fract(o-t*.16)-.5)*26.,2.));
+    } else if(mode==13){ // kendama: big cup, small cup, spike. P: 0 → 1 → 2
+      float f=clamp(P,0.,2.), k=min(floor(f),1.), q=f-k, g=ss(.15,.85,q), a0=k<.5?1.5708:-1.5708, a1=k<.5?-1.5708:0.; if(f>1.999){ g=1.; q=1.; }
+      float a=mix(a0,a1,g)+.035*sin(t*1.3); vec3 c=vec3(0.,.16,0.); float y0=k<.5?.57:.565, y1=k<.5?.565:.685; vec3 B=c+vec3(.16*sin(q*3.14159)*(k<.5?1.:-1.),mix(y0,y1,g)+.62*sin(q*3.14159),.10*sin(q*3.14159)); B.x+=-.035*sin(t*1.3)*.57*(1.-sin(q*3.14159));
+      if(aux<.5){ mat2 r=rot(a); p.xy=c.xy+r*(p.xy-c.xy); n.xy=r*n.xy; }
+      else if(aux>200.5){ mat2 r=rot(-q*6.28318*step(q,.999)); p.xy=r*p.xy; n.xy=r*n.xy; p+=B; }
+      else { float u=p.y; vec3 s0=c+vec3(0.,0.,.11), s1=B+vec3(.10,-.10,.20), m=(s0+s1)*.5+vec3(.55,-.45+.25*sin(q*3.14159)+.03*sin(t*1.7),.34); vec3 cc=mix(mix(s0,m,u),mix(m,s1,u),u); p=cc+vec3(p.x,0.,p.z)*1.4; }
+    } else if(mode==14){ // maneki-neko: beckons, tilts its head, the bell answers late
+      float w=sin(t*2.3), b=ss(-.2,1.,w); if(aux>1.5&&aux<2.5){ vec3 c=vec3(-.50,-.04,.17); float k=ss(-.30,.10,p.y), a=(.10+.62*b)*k; p-=c; mat2 r=rot(a); p.yz=r*p.yz; n.yz=r*n.yz; p+=c; }
+      else if(aux>.5&&aux<1.5){ float a=.055*sin(t*1.15); vec3 c=vec3(0.,-.02,0.); p-=c; p.xy=rot(a)*p.xy; n.xy=rot(a)*n.xy; p+=c; }
+      else if(aux>2.5&&aux<3.5){ float a=.28*sin(t*2.3-.8); vec3 c=vec3(0.,-.06,.37); p-=c; p.xy=rot(a)*p.xy; n.xy=rot(a)*n.xy; p+=c; }
+      else if(aux>3.5) col+=vec3(.8,.7,.4)*exp(-pow((p.x-p.y*.4-fract(t*.25)*2.4+.9)*9.,2.));
+    } else if(mode==15){ // the name: letters stand up one after another, the accent lands last
+      if(aux>254.5){ float x=drop((P-.72)/.28); p.y+=x*1.2; p.x+=x*.35; } else { float o=aux/250.*.6, x=1.-ss(o,o+.32,P); float a=x*1.5708; p.y+=.33; p.yz=rot(-a)*p.yz; n.yz=rot(-a)*n.yz; p.y-=.33; }
+      p.z+=.018*sin(p.x*4.-t*1.5);
+    } else if(mode==16){ // one percent, then all of it: a seed head that turns and swells
+      float r=length(p.xy), k=ss(0.,1.,P), R=mix(.10,1.,k); float a=(1.-k)*7.*(1.-r)+t*.05; p.xy=rot(a)*p.xy*mix(R,1.,step(1.,k)); sz*=mix(.24,1.,k); float w=sin(r*26.-t*2.2), g=exp(-pow((fract(t*.16)*1.5-r)*7.,2.)); p.z+=.012*w+.05*g; col=mix(col*.82,vec3(1.,.42,.20),.18*w*w*r+.55*g); n=normalize(vec3(p.xy*.9,1.));
+    } else if(mode==17){ // the wall of words: set line by line
+      float o=aux>254.5?0.:.10+.75*aux/250.; float x=1.-ss(o,o+.14,P); p.z+=x*420.; p.y+=x*70.; sz*=1.-ss(.6,1.,x); col=aux>254.5?col:mix(uInk,vec3(.5),.42);
+    }
+  }
+  // in which order do the beads leave for the new form?
+  float order(int m, vec3 p, float aux, float h){
+    if(m==1) return 1.-clamp((p.y+1.)/2.4,0.,1.); if(m==2||m==3||m==12||m==15||m==16) return aux/255.; if(m==4) return clamp(length(p.xy),0.,1.); if(m==5) return aux/230.; if(m==6) return fract(atan(p.y,p.x)/6.28318); if(m==7) return clamp(p.x/5.,0.,1.);
+    if(m==8) return clamp((p.y+1.2)/2.,0.,1.); if(m==9) return clamp(length(p.xy),0.,1.); if(m==10) return clamp((1.1-p.z)/3.6,0.,1.); if(m==11) return clamp(length(p.xz)/1.2,0.,1.); if(m==13||m==14) return clamp((p.y+1.)/2.,0.,1.); return h;
+  }
+  // and how do they travel? d: what is left of the way
+  vec3 flight(int m, vec3 d, vec3 pos, float t, float h, vec3 rnd){
+    float l=length(d)+1e-3; vec3 f=d/l, sd=normalize(cross(f,vec3(.02,.03,1.))), w=flow(pos*.0042+h*.6,t*.8);
+    if(m==1) return cross(vec3(0.,1.,0.),d)*22.*(rnd.x>.5?1.:.6)+w*300.;                       // orbit in, like parts on a turntable
+    if(m==2){ vec3 a=abs(d); return a.x>a.y&&a.x>30. ? vec3(0.,-d.y,-d.z)*34. : vec3(0.); }       // right angles only
+    if(m==3) return cross(vec3(0.,0.,1.),d)*26.;                                                  // swept round, as a fan opens
+    if(m==4) return sd*sin(l*.013+t*3.)*2400.;                                                    // brush strokes
+    if(m==5) return vec3(-d.x*8.,900.*sin(h*40.),-d.z*8.);                                        // lowered from above
+    if(m==6) return d*mix(-34.,46.,step(.45,fract(t*2.5+h*.12)))+cross(vec3(0.,0.,1.),d)*9.;       // ratcheted
+    if(m==7) return sd*sin(l*.010-t*5.+h)*4200.+vec3(0.,0.,1.)*cos(l*.010-t*5.)*2600.;             // serpentine
+    if(m==8) return d*70.;                                                                        // a cut
+    if(m==9) return normalize(vec3(pos.xy,1.))*3400.*sin(t*9.7)*ss(40.,300.,l);                    // shaken by the beat
+    if(m==10) return vec3(-d.x*4.,-d.y*4.,d.z*30.)+vec3(0.,0.,1400.);                              // speed lines
+    if(m==11) return vec3(w.x*900.,-1500.*(.4+h),w.z*900.);                                        // poured
+    if(m==12) return (sd*cos(l*.03+h*6.283)+cross(f,sd)*sin(l*.03+h*6.283))*3600.;                 // twisted into cord
+    if(m==13) return vec3(0.,min(l*14.,3800.),0.);                                                // tossed
+    if(m==14) return vec3(0.,2600.*abs(sin(t*7.+h*3.))-900.,0.);                                   // hopping
+    if(m==15) return vec3(0.,0.,-2600.*h);
+    if(m==16) return cross(vec3(0.,0.,1.),d)*38.+w*200.;                                           // spiral
+    return w*1500.;
   }
 
   void main(){
     int id=gl_VertexID; float fi=float(id);
-    float h1=hash(fi*.0137+.31), h2=hash(fi*.0291+.77), h3=hash(fi*.0453+.13);
-    ivec2 tc=ivec2(id%uW,id/uW);
-    // which form does this particle belong to right now?
-    float sweep=.5;
-    vec4 rp=vec4(0.);
-    if(uLayerA>=0){ rp=texelFetch(tPos,ivec3(tc,uLayerA),0); vec4 w=uMA*vec4(rp.xyz,1.); sweep=clamp(dot(w.xy/uRes,uSweep)+.5,0.,1.); }
-    bool cur = uSince >= (h1*.4+sweep*.6)*uStag;
-    int layer = cur?uLayerA:uLayerB, mode=cur?uModeA:uModeB;
-    float P = cur?uPA:uPB, Pp = cur?uPAp:uPB, szk = cur?uSzA:uSzB;
-    vec3 tp, tq, n=vec3(0.), col; float size, code, lit=0.;
-    if(layer<0){ // no form on screen: drift as dust
-      vec3 b=vec3((h1-.5)*uRes.x*1.25,(h2-.5)*uRes.y*1.35,(h3-.6)*900.);
-      tp = b + 26.*flow(b*.002+h3*9.,uTime*.12); tq=tp;
-      float q=fract(h1*53.); size = fract(h3*37.) < uAmbient ? 1.1+7.*q*q*q*q : 0.; col=mix(uInk,vec3(.5),.42); if(fract(h2*61.)<.12) col=vec3(.91,.22,.11); code=(1.+floor(fract(h2*29.)*5.))*256.;
-    } else {
-      if(!cur) rp=texelFetch(tPos,ivec3(tc,layer),0);
-      vec4 rn=texelFetch(tNrm,ivec3(tc,layer),0), rc=texelFetch(tCol,ivec3(tc,layer),0);
-      float aux=floor(rn.w*255.+.5), cd=floor(rc.w*255.+.5), ink=floor(cd/16.)/15., spr=mod(cd,16.);
-      n=(rn.xyz*255.-128.)/127.; lit=step(.3,length(n)); n=lit>.5?normalize(n):vec3(0.);
-      col=mix(rc.rgb,uInk,ink); size=rp.w; code=spr*256.+aux;
-      vec3 p=rp.xyz, p2=rp.xyz, n2=n, c2=col; float s2=size, k2=code;
-      // undercoat: a fifth of every solid sits just below the surface, larger and darker, so forms read as solid
-      if(lit>.5&&mode!=9&&size>.8&&fract(h2*17.)<.26){ p-=n*.013; p2=p; size*=1.95; s2=size; col*=.76; }
-      animate(mode,P,uTime,aux,h3,p,n,size,col,code);
-      animate(mode,Pp,uTime-uDt,aux,h3,p2,n2,s2,c2,k2);
-      mat4 M = cur?uMA:uMB, Mp = cur?uMAp:uMBp;
-      tp=(M*vec4(p,1.)).xyz; tq=(Mp*vec4(p2,1.)).xyz;
-      if(lit>.5) n=normalize(mat3(M)*n);
-      size*=szk; if(mode==10) size*=smoothstep(uRes.y*.5-112.,uRes.y*.5-150.,tp.y);
+    float h1=hash(fi*.0137+.31), h2=hash(fi*.0291+.77), h3=hash(fi*.0453+.13); ivec2 tc=ivec2(id%uW,id/uW);
+    vec4 rp=vec4(0.), rn=vec4(0.); float sweep=h1;
+    if(uLayerA>=0){ rp=texelFetch(tPos,ivec3(tc,uLayerA),0); rn=texelFetch(tNrm,ivec3(tc,uLayerA),0); sweep=clamp(order(uModeA,rp.xyz,rn.w*255.,h1),0.,1.); }
+    bool cur = uSince >= (h1*.35+sweep)*uStag;
+    int layer = cur?uLayerA:uLayerB, mode=cur?uModeA:uModeB; float P=cur?uPA:uPB, Pp=cur?uPAp:uPB, szk=cur?uSzA:uSzB, e=cur?uSince:uSince+60.;
+    vec3 tp, tq, n=vec3(0.), col; float size, mat=0., lit=0.;
+    if(layer<0){ vec3 b=vec3((h1-.5)*uRes.x*1.25,(h2-.5)*uRes.y*1.35,(h3-.6)*900.); tp=b+26.*flow(b*.002+h3*9.,uTime*.12); tq=tp; size=h3<.02?3.:0.; col=mix(uInk,vec3(.5),.42); }
+    else {
+      if(!cur){ rp=texelFetch(tPos,ivec3(tc,layer),0); rn=texelFetch(tNrm,ivec3(tc,layer),0); }
+      vec4 rc=texelFetch(tCol,ivec3(tc,layer),0); float aux=floor(rn.w*255.+.5); mat=floor(rc.w*255.+.5);
+      n=(rn.xyz*255.-128.)/127.; lit=step(.3,length(n)); n=lit>.5?normalize(n):vec3(0.); col=rc.rgb; size=rp.w;
+      vec3 p=rp.xyz, p2=p, n2=n, c2=col; float s2=size;
+      animate(mode,P,uTime,e,aux,h3,p,n,size,col); animate(mode,Pp,uTime-uBack,max(0.,e-uBack),aux,h3,p2,n2,s2,c2);
+      mat4 M=cur?uMA:uMB, Mp=cur?uMAp:uMBp; tp=(M*vec4(p,1.)).xyz; tq=(Mp*vec4(p2,1.)).xyz; if(lit>.5) n=normalize(mat3(M)*n); size*=szk;
     }
-    vec3 pos=aPos.xyz+(tp-tq)*uFollow, vel=aVel.xyz;
-    vec3 d=tp-pos; float dist=length(d);
-    float k=uK*mix(.55,1.6,h2);
-    vec3 acc=k*d-1.8*sqrt(k)*vel;
-    float far=smoothstep(14.,340.,dist);
-    acc+=flow(pos*.0042+h3*.6,uTime*.8)*far*uTurb;
-    // pointer: pushes, drags along, and lifts particles towards the viewer
+    vec3 pos=aPos.xyz+(tp-tq)*uFollow, vel=aVel.xyz, d=tp-pos; float dist=length(d), k=uK*mix(.65,1.5,h2), far=smoothstep(14.,340.,dist);
+    vec3 acc=k*d-1.8*sqrt(k)*vel; if(far>0.) acc+=flight(mode,d,pos,uTime,h1,vec3(h1,h2,h3))*far*uTurb;
+    // pointer: pushes, drags along, and lifts beads towards the viewer
     float ps=${CAM}./(${CAM}.-pos.z); vec2 pd=pos.xy*ps-uPtr.xy; float g=exp(-dot(pd,pd)/(2.*uPtrR*uPtrR));
     acc.xy+=(normalize(pd+vec2(.001))*uPtrF+uPtr.zw*7.)*g*(.35+1.3*h1); acc.z+=g*uPtrF*(h2-.25)*1.6;
     if(uShock.w>0.){ vec2 sd=pos.xy*ps-uShock.xy; float sl=length(sd), r=uShock.z*1500.; float s=exp(-pow((sl-r)/90.,2.))*uShock.w*exp(-uShock.z*2.4); acc.xy+=normalize(sd+.001)*s*9000.*(.3+h1); acc.z+=s*7000.*(h3-.3); }
-    vel+=acc*uDt; pos+=vel*uDt;
-    if(uSnap>.5){ pos=tp; vel=vec3(0.); }
-    float e = uSnap>.5?1.:1.-exp(-uDt*mix(4.,9.,h1));
-    float settle=1.-smoothstep(3.,46.,dist);
-    float sp=length(vel);
-    float fly = far*step(.001,aPos.w+size); // in flight nobody is invisible, but nobody is large either
-    float tsz = mix(size, clamp(size,.0,3.0), far);
-    oPos=vec4(pos, mix(aPos.w,tsz,e));
-    oVel=vec4(vel, code);
-    oCol=vec4(mix(aCol.rgb,col,e), mix(aCol.a,settle,.25));
-    oNrm=vec4(mix(aNrm.xyz,n,e), mix(aNrm.w,lit,e));
+    vel+=acc*uDt; pos+=vel*uDt; if(uSnap>.5){ pos=tp; vel=vec3(0.); }
+    float q = uSnap>.5?1.:1.-exp(-uDt*mix(5.,10.,h1)), settle=1.-smoothstep(3.,46.,length(tp-pos));
+    oPos=vec4(pos,mix(aPos.w,size,q)); oVel=vec4(vel,mat); oCol=vec4(mix(aCol.rgb,col,q),mix(aCol.a,settle,.25)); oNrm=vec4(mix(aNrm.xyz,n,q),mix(aNrm.w,lit,q));
   }`;
-
   const NULL_FS = `#version 300 es
   precision lowp float; out vec4 o; void main(){ o=vec4(0.); }`;
 
-  const DRAW_VS = GLSL_COMMON + `
-  layout(location=0) in vec4 aPos; layout(location=1) in vec4 aVel; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aNrm;
-  uniform vec2 uRes; uniform float uDpr, uDim, uFade, uSizeK, uLight, uTime;
-  out vec3 vC; out float vA; flat out ivec2 vS; out float vR; out float vPx;
-  void main(){
-    float ps=${CAM}./max(80.,${CAM}.-aPos.z);
-    vec2 s=aPos.xy*ps/(uRes*.5);
-    gl_Position=vec4(s,clamp(-aPos.z/${DEPTH}.,-1.,1.),1.);
-    vec3 n=aNrm.xyz; float lit=aNrm.w, set=aCol.a;
-    float nl=length(n); n/=max(nl,.001);
-    float cull=lit*set*smoothstep(.02,-.22,n.z);
-    float px=aPos.w*ps*uDpr*uSizeK*(1.-cull);
-    float a=clamp(px/(1.15),0.,1.); vA=a*uFade;
-    gl_PointSize=px<.05?0.:max(px,1.15);
-    if(px<.05||vA<.01) gl_Position=vec4(9.,9.,9.,1.);
-    // key light upper left, cool fill, a small highlight
-    vec3 L=normalize(vec3(-.48,.62,.62)); float d=max(dot(n,L),0.), f=max(dot(n,normalize(vec3(.8,-.2,.35))),0.);
-    float sp=pow(max(dot(n,normalize(L+vec3(0.,0.,1.))),0.),26.);
-    vec3 c=aCol.rgb; float lum=dot(c,vec3(.3,.6,.1));
-    vec3 shaded=c*(.47+.80*d+.17*f)+vec3(1.,.97,.92)*(sp*.34+(1.-lum)*(d*d*.13+f*.05));
-    float rim=pow(1.-abs(n.z),3.); shaded+=rim*(uLight>.5?-.04:.07);
-    c=mix(c,shaded,lit*set);
-    vC=c*uDim;
-    int code=int(aVel.w+.5); vS=ivec2(code/256,code%256);
-    vR=hash(float(gl_VertexID)*.0137+.31)*6.2832+uTime*.3*(1.-set); vPx=px;
+  /* ---- light: one sun, a soft sky, the colour of the road bouncing up. Shared by everything solid ---- */
+  const LIGHT = `
+  uniform sampler2D uSh; uniform vec3 uL,uLC,uLX,uLY,uBounce; uniform float uLR,uShOn; // the sun and the depth it sees
+  vec3 toSun(vec3 p){ p-=uLC; return vec3(dot(p,uLX)/uLR,dot(p,uLY)/uLR,-dot(p,uL)/(uLR*2.4))*.5+.5; }
+  float hard(vec3 q,float b){ return step(q.z-b,texture(uSh,q.xy).r); }
+  vec3 env(vec3 r){ float u=r.y*.5+.5; vec3 c=mix(uBounce*.55+.02,vec3(.50,.56,.66),smoothstep(.34,.92,u)); c+=vec3(1.25,1.18,1.05)*smoothstep(.72,.90,dot(r,uL)); c+=vec3(.55,.66,.85)*smoothstep(.90,.96,dot(r,normalize(vec3(.92,.18,.35)))); return c; }
+  vec3 shade(vec3 c,vec3 n,vec3 v,float m,float sh){
+    float d=max(dot(n,uL),0.)*sh, nv=max(dot(n,v),0.), fr=pow(1.-nv,5.); vec3 amb=mix(uBounce*.55+.10,vec3(.46,.50,.58),n.y*.5+.5), r=reflect(-v,n), h=normalize(uL+v); float nh=max(dot(n,h),0.);
+    vec3 sun=vec3(1.10,1.04,.95); if(m>2.5) return c*1.25;
+    if(m>1.5) return c*(env(r)*.66*mix(.55,1.,sh)+amb*.34+sun*d*.34)+c*sun*pow(nh,60.)*.7*sh+fr*.16;
+    vec3 o=c*(amb*.82+sun*d*.92); if(m>.5) o+=(.045+.55*fr)*env(r)*mix(.5,1.,sh)+sun*pow(nh,110.)*.42*sh+sun*pow(nh,16.)*.05*sh; return o;
+  }`;
+  const BEAD_FS = HEAD + `
+  in vec3 vC; in float vPx; in float vA; in float vR; uniform vec3 uL; out vec4 o;
+  void main(){ // the one bead everything is made of: a round, softly domed disc
+    vec2 p=gl_PointCoord*2.-1.; p.y=-p.y; float r=length(p)*mix(.68,1.,smoothstep(3.,7.,vPx)), w=1.1/max(vPx,2.); float a=1.-smoothstep(1.-w,1.,r); a*=vA; if(a<.10) discard;
+    float k=smoothstep(3.5,9.,vPx); vec3 c=vC*(1.+k*(.22*dot(p,uL.xy)-.20*r*r+.06)); o=vec4(c*a,a); gl_FragDepth=gl_FragCoord.z+r*r*vR;
   }`;
 
-  const DRAW_FS = `#version 300 es
-  precision highp float; precision highp int;
-  in vec3 vC; in float vA; flat in ivec2 vS; in float vR; in float vPx;
-  uniform sampler2D tGlyph; out vec4 o;
+  const DRAW_VS = HEAD + LIGHT + `
+  layout(location=0) in vec4 aPos; layout(location=1) in vec4 aVel; layout(location=2) in vec4 aCol; layout(location=3) in vec4 aNrm;
+  uniform vec2 uRes; uniform float uDpr, uDim, uFade, uSizeK, uMirror; uniform vec3 uO, uN; out vec3 vC; out float vPx; out float vA; out float vR;
   void main(){
-    vec2 p=gl_PointCoord*2.-1.; float a, w=2.4/max(vPx,2.);
-    int s=vS.x;
-    if(s==15){
-      int g=clamp(vS.y-32,0,95); vec2 c=vec2(float(g%16),float(g/16));
-      a=texture(tGlyph,(c+gl_PointCoord)/vec2(16.,6.)).r;
-      a=smoothstep(.06,.78,a);
-      if(vPx<7.) a=max(a,.55*(1.-smoothstep(.55,.95,length(p))));
-    } else if(s==1){ a=1.; }
-    else if(vPx<3.2||s==0){ a=1.-smoothstep(1.-w,1.,length(p)); }
-    else {
-      float c=cos(vR), q=sin(vR); vec2 r=mat2(c,q,-q,c)*p;
-      float d;
-      if(s==2) d=abs(r.x)+abs(r.y)-.95;
-      else if(s==3){ r.y+=.18; d=max(abs(r.x)*.866+r.y*.5,-r.y)-.46; }
-      else if(s==4) d=abs(length(p)-.70)-.22;
-      else if(s==5) d=max(min(abs(r.x),abs(r.y))-.20,max(abs(r.x),abs(r.y))-.92);
-      else if(s==6) d=max(abs(p.y)-.42,abs(p.x)-1.);
-      else d=length(vec2(r.x,r.y*.5))-.5;
-      a=1.-smoothstep(-w*.5,w*.5,d);
-    }
-    a*=vA; if(a<.12) discard; o=vec4(vC*a,a);
+    vec3 p=aPos.xyz, n=aNrm.xyz; float nl=length(n); n/=max(nl,.001); float lit=aNrm.w*aCol.a, hgt=dot(p-uO,uN);
+    vec3 v=normalize(vec3(0.,0.,${CAM}.)-p); if(uMirror>.5){ if(hgt<0.){ gl_Position=vec4(9.); return; } p-=2.*hgt*uN; vec3 m=n-2.*dot(n,uN)*uN; v=normalize(vec3(0.,0.,${CAM}.)-p); if(lit>.5&&dot(m,v)<-.1){ gl_Position=vec4(9.); return; } v=v-2.*dot(v,uN)*uN; }
+    float ps=${CAM}./max(80.,${CAM}.-p.z), cull=lit*smoothstep(-.02,-.22,dot(n,v)), px=aPos.w*ps*uDpr*uSizeK*(1.-cull);
+    gl_Position=vec4(p.xy*ps/(uRes*.5),clamp(-p.z/${DEPTH}.,-1.,1.),1.); vA=clamp(px,0.,1.)*uFade; vR=aPos.w*uSizeK*.5/(2.*5600.); vPx=max(px+1.5*lit*smoothstep(.5,1.5,px),1.2); gl_PointSize=vPx; if(px<.05||vA<.02||ps>8.) gl_Position=vec4(9.,9.,9.,1.);
+    float sh=1.; if(uShOn>.5&&lit>.2){ vec3 q=toSun(aPos.xyz+n*3.); if(all(lessThan(abs(q-.5),vec3(.495)))){ float e=1.6/1024.; sh=.2*(hard(q,.004)+hard(q+vec3(e,e,0.),.004)+hard(q+vec3(-e,e,0.),.004)+hard(q+vec3(e,-e,0.),.004)+hard(q+vec3(-e,-e,0.),.004)); } sh=mix(1.,sh,lit); }
+    vec3 c=mix(aCol.rgb,shade(aCol.rgb,n,v,aVel.w,sh),lit); { vec3 q=max(c-.74,0.); c=min(c,vec3(.74))+q/(1.+3.2*q); } vC=c*uDim;
   }`;
+
+  /* what the sun sees */
+  const SUN_VS = HEAD + LIGHT + `
+  layout(location=0) in vec4 aPos; layout(location=2) in vec4 aCol; uniform float uSizeK,uShN;
+  void main(){ vec3 q=toSun(aPos.xyz)*2.-1.; float px=aPos.w*uSizeK*1.5/(uLR*2.)*uShN*smoothstep(.3,.9,aCol.a); gl_PointSize=max(px,1.); gl_Position=px<.3?vec4(9.):vec4(q,1.); }`;
+  const SUNQ_VS = HEAD + LIGHT + `
+  uniform mat4 uM; uniform vec4 uR; void main(){ vec2 q=vec2(float(gl_VertexID%2),float(gl_VertexID/2)); gl_Position=vec4(toSun((uM*vec4(uR.xy+q*uR.zw,-8.,1.)).xyz)*2.-1.,1.); }`;
+  const SUN_FS = `#version 300 es
+  precision mediump float; out vec4 o; void main(){ vec2 p=gl_PointCoord*2.-1.; if(dot(p,p)>1.) discard; o=vec4(1.); }`;
+  const SUNQ_FS = `#version 300 es
+  precision mediump float; out vec4 o; void main(){ o=vec4(1.); }`;
 
   /* ---- the runway ---- */
-  const ROWS = 320, PN = 512, MAXS = 12;
+  const ROWS = 260, COLS = 85, PN = 512, MAXS = 12;
   const PROFILE = `
-  uniform sampler2D uProf; uniform vec2 uSpan; // first s, length in s
+  uniform sampler2D uProf; uniform vec2 uSpan, uBend, uRoll; // first s, length in s · sideways curve · camera roll
   vec4 prof(float s){ float f=clamp((s-uSpan.x)/uSpan.y,0.,1.)*${PN - 1}.; int i=int(min(f,${PN - 2}.)); return mix(texelFetch(uProf,ivec2(i,0),0),texelFetch(uProf,ivec2(i+1,0),0),f-float(i)); }
+  float bend(float s){ float q=max(s-uBend.y,0.)*.001; return uBend.x*q*q; }
+  vec2 roll(vec2 p){ return vec2(p.x*uRoll.x-p.y*uRoll.y,p.x*uRoll.y+p.y*uRoll.x); }
   vec4 project(vec3 p, vec2 res){ float w=${CAM}.-p.z; return vec4(p.xy*${CAM}./(res*.5),clamp(-p.z/${DEPTH}.,-1.,1.)*w,w); }`;
-  const ROAD_VS = `#version 300 es
-  precision highp float; precision highp int;
-  uniform vec2 uRes; uniform float uS, uWide; out vec2 vW; out float vRel;` + PROFILE + `
-  void main(){ float s=uSpan.x+uSpan.y*pow(float(gl_VertexID/2)/${ROWS - 1}.,1.35), x=(float(gl_VertexID%2)*2.-1.)*uWide; vec4 q=prof(s); vW=vec2(x,uS-s); vRel=s; gl_Position=project(vec3(x,q.x,q.y),uRes); }`;
-  const ROAD_FS = `#version 300 es
-  precision highp float; precision highp int; precision highp sampler2D;
-  in vec2 vW; in float vRel; out vec4 o;
-  uniform vec2 uPtr; uniform float uTime,uRw,uFade,uDpr,uTick,uTilt,uU; uniform int uN;
-  uniform vec3 uSec[${MAXS}]; uniform vec4 uSecB[${MAXS}]; // start, word start, word height, light text on it?
-  uniform vec4 uPad[2]; uniform vec4 uFoot[3]; uniform float uFootA[3];
-  uniform sampler2D uDecal;
-  float h21(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
-  float ln(float d,float w,float f){ return clamp((w-d)/f+.5,0.,1.)*min(1.,2.*w/f); }
+  const ROAD_VS = HEAD + PROFILE + `
+  uniform sampler2D uNoise; uniform vec2 uRes; uniform float uS, uWide, uRw, uU, uTilt;
+  out vec2 vW; out float vRel; out vec3 vP; out vec3 vT; out vec2 vProfN;
+  // dunes beside the road
+  float land(vec2 w){ float a=abs(w.x)-uRw, m=smoothstep(330.*uU,1700.*uU,a); if(m<=0.) return 0.; vec2 q=w/(5200.*uU); float n=textureLod(uNoise,q,2.).b, r=textureLod(uNoise,q*2.7+.31,2.).b; return m*uU*uTilt*(1150.*n*n+300.*r-240.); }
   void main(){
-    float x=vW.x, D=vW.y, ax=abs(x); vec2 fw=max(fwidth(vW),vec2(1e-4)); float f=max(fw.x,fw.y);
-    float inR=ln(ax,uRw,fw.x);
-    // which stretch of road is this? the next one arrives as growing dots
-    int k=0; for(int i=1;i<uN;i++) if(D>=uSecB[i].x) k=i;
-    vec3 road=uSec[k]; float tone=uSecB[k].w;
-    if(k+1<uN){ float C=30.; vec2 c=(floor(vW/C)+.5)*C; float t=1.-(uSecB[k+1].x-c.y)/240.; if(t>0.){ float r=C*.74*t*t; road=mix(road,uSec[k+1],1.-smoothstep(r-f*.7,r+f*.7,length(vW-c))); } }
-    vec3 ink=vec3(tone);
-    // lattice, waking up near the pointer
-    float fd=1.-smoothstep(3.,9.,f), pd=exp(-dot(gl_FragCoord.xy/uDpr-uPtr,gl_FragCoord.xy/uDpr-uPtr)/(2.*130.*130.));
-    vec2 g=mod(vW+20.,40.)-20.; float dotA=(1.-smoothstep(1.3-f*.5,1.3+f*.5,length(g)))*fd;
-    float dotB=(1.-smoothstep(1.2-f*.5,1.2+f*.5,length(mod(vW+40.,80.)-40.)))*(1.-smoothstep(5.,14.,f));
-    // paint: threshold bars, centre line, the name of the stretch
-    float b0=D-uSecB[k].x, paint=0.;
-    if(k>0&&b0>300.*uU&&b0<520.*uU){ float m=mod(x/uRw*8.5+.5,1.)-.5; paint=max(paint,step(ax,uRw*.94)*clamp((.24-abs(m))/(fw.x/uRw*8.5)+.5,0.,1.)*.9); }
-    paint=max(paint,ln(ax,2.5,fw.x)*step(.5,fract(D/150.))*.8);
-    float wv=(D-uSecB[k].y)/uSecB[k].z, wu=x/(uRw*1.84)+.5;
-    if(k<10&&wv>0.&&wv<1.&&wu>0.&&wu<1.){ paint=max(paint,texture(uDecal,vec2(wu,(float(k)+wv)*150./2048.)).r); }
-    vec3 col=mix(road,ink,paint*.19*uTilt+dotA*(.05+.11*uTilt+.5*pd*uTilt));
-    // where a form stands: a ring of dots
-    for(int i=0;i<2;i++){ vec2 q=vW-uPad[i].xy; float l=length(q); float an=atan(q.y,q.x), R=uPad[i].z; if(uPad[i].w>.0&&l<R*1.2){ vec2 e=vec2(l-R,(fract(an/6.28318*96.)-.5)*6.28318*R/96.); float a=1.-smoothstep(2.6-f*.5,2.6+f*.5,length(e)); a=max(a,ln(abs(l-R*.93),.6,f)*.5); col=mix(col,ink,a*.75*uPad[i].w); col*=1.-.10*uPad[i].w*(1.-smoothstep(R*.90,R*.93,l)); } }
-    // the shade behind a standing slab
-    for(int i=0;i<3;i++){ vec2 q=abs(vW-uFoot[i].xy)-uFoot[i].zw; float d=max(q.x,q.y); col*=1.-.46*uFootA[i]*(1.-smoothstep(-70.,60.,d)); }
-    // edge: a solid line, then dots
-    float ed=ln(abs(ax-uRw+5.),1.2,fw.x); col=mix(col,ink,ed*.8);
-    // off the road: night, a lattice, contour lines and the day markers
-    vec3 out0=vec3(.043,.043,.047); float w=ax-uRw;
-    out0+=dotB*(.20+.6*pd);
-    float cl=0.; cl=max(cl,ln(abs(w-190.),.8,fw.x)); cl=max(cl,ln(abs(w-560.),.8,fw.x)); cl=max(cl,ln(abs(w-1180.),.9,fw.x)); cl=max(cl,ln(abs(w-2150.),1.,fw.x));
-    float run=fract(D/4200.+floor(w/370.)*.37-uTime*.05); out0+=cl*(.17+.75*smoothstep(.90,.99,run)*(1.-smoothstep(.99,1.,run)));
-    float td=abs(mod(D+uTick*.1,uTick*.2)-uTick*.1), tb=abs(mod(D+uTick*.5,uTick)-uTick*.5);
-    out0+=ln(td,.8,fw.y)*step(10.,w)*step(w,26.)*.45+ln(tb,1.,fw.y)*step(10.,w)*step(w,52.)*.8;
-    float nn=floor(D/uTick+.5); if(nn>0.&&nn<37.5&&w>60.&&w<190.){ float v=(D-nn*uTick)/76.+.5, u=(x>0.?w-60.:130.-(w-60.))/130.; if(v>0.&&v<1.) out0+=texture(uDecal,vec2((mod(nn,10.)+u)*200./2048.,(1700.+(floor(nn/10.)+v)*60.)/2048.)).r*.62; }
-    col=mix(out0,col,inR);
-    // far away everything sinks into the dark
-    float far=smoothstep(3000.*uU,6200.*uU,vRel); col*=mix(1.,.30,far*uTilt);
-    col+=(h21(gl_FragCoord.xy+fract(uTime)*61.)-.5)*.012;
+    int c=gl_VertexID%${COLS}, r=gl_VertexID/${COLS}; float s=uSpan.x+uSpan.y*pow(float(r)/${ROWS - 1}.,1.35), t=float(c)-${(COLS - 1) / 2}., a=abs(t), x=sign(t)*(a<8.5?a/8.*uRw:a<9.5?uRw+2.*uU:a<10.5?uRw+30.*uU:uRw+33.*uU+pow((a-11.)/${(COLS - 1) / 2 - 11}.,1.7)*(uWide-uRw)), step0=uTilt*uU*(a<8.5?0.:a<10.5?24.:-16.); // flat road, granite kerb, then the drop to the sand
+    vec4 q=prof(s); vW=vec2(x,uS-s); vRel=s; float h=land(vW), e=40.*uU; vT=vec3((land(vW+vec2(e,0.))-h)/e,(land(vW-vec2(0.,e))-h)/e,h); vProfN=q.zw; h+=step0;
+    vP=vec3(x+bend(s),q.x+q.z*h,q.y+q.w*h); vP.xy=roll(vP.xy); gl_Position=project(vP,uRes);
+  }`;
+  const ROAD_FS = HEAD + LIGHT + `
+  in vec2 vW; in float vRel; in vec3 vP; in vec3 vT; in vec2 vProfN; out vec4 o;
+  uniform sampler2D uNoise,uDecal,uRef,uLeaf; uniform mediump sampler2DShadow uSoft; uniform vec2 uPtr,uRes; uniform float uTime,uRw,uFade,uDpr,uTick,uTilt,uU,uLamp,uVel,uRefOn; uniform int uN;
+  uniform vec3 uSec[${MAXS}]; uniform vec4 uSecB[${MAXS}], uMatr[${MAXS}]; // start, word start, word height, white paint? · relief, gloss, inlay, depth
+  uniform vec4 uPad[2], uPulse[3]; uniform vec2 uRl;
+  float ln(float d,float w,float f){ return clamp((w-d)/f+.5,0.,1.)*min(1.,2.*w/f); }
+  float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
+
+  // distance to the nearest carved line, in cells. Ten traditional patterns, one for each stretch
+  float relief(int k, vec2 p){
+    if(k==1||k==9){ vec2 q=vec2(p.x-p.y*.57735,p.y*1.1547), f=fract(q); if(f.x+f.y>1.) f=1.-f; float a=f.x,b=f.y,c=1.-a-b, lo=min(a,min(b,c)), hi=max(a,max(b,c)), md=1.-lo-hi; return k==9?lo*.866:min(lo*.866,(md-lo)*.5); } // asanoha, hemp leaf · uroko, scales
+    if(k==2){ vec2 f=fract(p); float d=9.; for(int i=0;i<4;i++) d=min(d,abs(length(f-vec2(i&1,i>>1))-.7071)); return d; } // shippo, seven treasures
+    if(k==3){ p.y*=1.; float R=.25, r=floor(p.y/R); for(int j=1;j>=0;j--){ float y=r-float(j), of=mod(y,2.)*.5; vec2 c=vec2(floor(p.x-of)+.5+of,y*R); float d=length(p-c); if(d<.5) return min(.5-d,min(abs(d-.36),min(abs(d-.23),abs(d-.10)))); } return .1; } // seigaiha, blue sea
+    if(k==4){ p*=1.1547; const vec2 s=vec2(1.,1.7320508); vec2 a=mod(p,s)-s*.5, b=mod(p-s*.5,s)-s*.5, g=dot(a,a)<dot(b,b)?a:b; g=abs(g); float d=.5-max(dot(g,s*.5),g.x); return min(d,abs(d-.17)); } // kikko, tortoiseshell
+    if(k==5){ float a=abs(fract(p.x)-.5), v=fract(p.y*1.4+a*1.3), c=.5-abs(fract(p.x)-.5); return min(min(v,1.-v)*.52,min(a,c)); } // yagasuri, arrow feathers
+    if(k==6){ float i=floor(p.x), d=9.; for(int j=0;j<2;j++){ float q=i+float(j), g=mod(q,2.)<1.?1.:-1.; d=min(d,abs(p.x-q-g*.22*sin(p.y*2.4))); } return d; } // tatewaku, rising steam
+    if(k==7){ vec2 f=fract(p), e=min(f,1.-f); return min(e.x,e.y); } // ichimatsu, chequers
+    if(k==8){ float d=abs(fract(p.x*2.2+.12*sin(p.y*.8))-.5)/2.2; return d; } // raked
+    vec2 f=abs(fract(p*.36+.5)-.5)/.36; return min(f.x,f.y); // plain slabs
+  }
+  // which piece of stone is this? every piece is cut from a different block
+  vec2 piece(int k, vec2 p){
+    if(k==1||k==9){ vec2 q=vec2(p.x-p.y*.57735,p.y*1.1547), i=floor(q), f=fract(q); float u=0.; if(f.x+f.y>1.){ f=1.-f; u=.37; } float c=1.-f.x-f.y; if(k==1) u+=f.x<f.y&&f.x<c?.11:f.y<c?.23:0.; return i+u; }
+    if(k==3){ float r=floor(p.y/.25); for(int j=1;j>=0;j--){ float y=r-float(j), of=mod(y,2.)*.5; vec2 c=vec2(floor(p.x-of)+.5+of,y*.25); if(length(p-c)<.5) return c*4.; } return vec2(r); }
+    if(k==4){ p*=1.1547; const vec2 s=vec2(1.,1.7320508); vec2 a=mod(p,s)-s*.5, b=mod(p-s*.5,s)-s*.5; return floor((p-(dot(a,a)<dot(b,b)?a:b))*4.+.5); }
+    if(k==5) return vec2(floor(p.x*2.),floor(p.y*1.4+abs(fract(p.x)-.5)*1.3));
+    if(k==6){ float i=floor(p.x), c=i-1.; for(int j=0;j<2;j++){ float q=i+float(j), g=mod(q,2.)<1.?1.:-1.; c+=step(q+g*.22*sin(p.y*2.4),p.x); } return vec2(c,0.); }
+    if(k==7) return floor(p); if(k==8) return vec2(floor(p.x*2.2+.12*sin(p.y*.8)+.5),0.); if(k==2) return vec2(0.); return floor(p*.36);
+  }
+  const bool QUICK=false;
+  vec3 rnd3(vec2 p){ vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973)+.11); q+=dot(q,q.yxz+33.33); return fract((q.xxy+q.yzz)*q.zyx); }
+  void main(){
+    float x=vW.x, D=vW.y, ax=abs(x), U=uU; vec2 fw=max(fwidth(vW),vec2(1e-4)); float f=max(fw.x,fw.y), inR=ln(ax,uRw,fw.x), w=ax-uRw;
+    vec4 mc=texture(uNoise,vW/(210.*U)), mb=texture(uNoise,vW/(1500.*U)+.37); // grain, and the slow unevenness of a poured surface
+    // which stretch is this? the next one arrives as a front of growing beads
+    int k=0; for(int i=1;i<uN;i++) if(D>=uSecB[i].x) k=i; int kk=k; vec3 road=uSec[k]; float tone=uSecB[k].w;
+    if(k+1<uN){ float C=30.; vec2 c=(floor(vW/C)+.5)*C; float t=1.-(uSecB[k+1].x-c.y)/300.; if(t>0.){ float r=C*.74*t*t, m=1.-smoothstep(r-f*.7,r+f*.7,length(vW-c)); road=mix(road,uSec[k+1],m); if(m>.5) kk=k+1; } }
+    vec3 ink=vec3(tone), N=normalize(vec3(-vProfN.x*uRl.y,vProfN.x*uRl.x,vProfN.y)); vec3 X=vec3(uRl.x,uRl.y,0.), T=cross(N,X), V=normalize(vec3(0.,0.,${CAM}.)-vP);
+
+    /* --- height, slope and finish of the surface --- */
+    vec4 mt=uMatr[kk]; vec2 slope=(mc.rg-.5)*.55+(mb.rg-.5)*.30; float gloss=mt.y, inlay=0., cav=1., dip=0., shine=1.; vec3 alb;
+    float bw=0.; for(int i=0;i<3;i++){ vec4 q=uPulse[i]; if(q.w<=0.) continue; vec2 e=vW-q.xy; float l=length(e), r=q.z*1150.*U, b=exp(-pow((l-r)/(62.*U),2.))*q.w*exp(-q.z*1.5); slope+=e/max(l,1.)*b*1.5*cos((l-r)/(26.*U)); bw+=b; } // rings running through it
+    if(inR>.0){
+      float C=(kk==0||kk==10?150.:132.)*U; vec2 pc=vec2(x,-D)/C; pc.y-=uTime*.012*step(.5,float(kk==5)); int id=int(mt.x); float gw=mix(.032,.028,mt.z), e=max(.012,f/C*.7), fd=(1.-smoothstep(.05,.24,f/C))*uTilt;
+      float breathe=1.+.35*sin(D/(420.*U)-uTime*1.3), deep=mix(.030,.013,mt.z)*mt.w*breathe; // the carving swells and sinks as a slow wave passes
+      // look down into the cut: follow the line of sight until it meets stone
+      vec2 dv=vec2(dot(V,X),dot(V,T))/max(dot(V,N),.3)*deep; float z=0., zp=0., hp=0.;
+      if(!QUICK&&fd>.03) for(int i=0;i<8;i++){ float h=1.-smoothstep(gw*.45,gw*1.5,relief(id,pc-dv*z)); if(z>=h){ float g=h-z, q=hp-zp; if(i>0) z=mix(zp,z,clamp(q/max(q-g,1e-4),0.,1.)); break; } zp=z; hp=h; z+=.125; }
+      pc-=dv*z*fd; float d0=relief(id,pc), low=1.-smoothstep(gw*.45,gw*1.5,d0);
+      if(!QUICK){ vec2 gr=(vec2(smoothstep(0.,gw*2.,relief(id,pc+vec2(e,0.))),smoothstep(0.,gw*2.,relief(id,pc+vec2(0.,e))))-smoothstep(0.,gw*2.,d0))/e*.060*mt.w*breathe; slope-=clamp(gr,-1.7,1.7)*fd; }
+      vec2 lt=vec2(dot(uL,X),dot(uL,T))/max(dot(uL,N),.3)*deep*.75; if(!QUICK) dip=low*fd*smoothstep(.05,.75,low-1.+smoothstep(gw*.45,gw*1.5,relief(id,pc+lt))); // and the wall of the cut keeps the sun out
+      float cut=1.-smoothstep(gw*.45,gw*.45+max(f/C,.012),d0); inlay=cut*mt.z*mix(.35,1.,fd)*uTilt; cav=1.-.50*(1.-smoothstep(0.,gw*2.4,d0))*fd*mt.w*(1.-.75*mt.z);
+      // each piece has its own tone, its own veins and lies a hair out of true, so no two catch the light alike
+      vec3 rn=vec3(.5); if(!QUICK) rn=rnd3(piece(id,pc)+float(kk)*17.); float lum=dot(road,vec3(.3,.6,.1)), own=mix(.25,1.,fd)*uTilt*float(id!=2); road*=1.+(rn.x-.5)*.20*own; slope+=(rn.yz-.5)*.085*fd*float(id!=2);
+      vec2 vq=vW/(760.*U)+rn.xy*own*float(id==7||id==0||id==9||id==1); float lod=max(0.,log2(f*512./(760.*U))), v0=textureLod(uNoise,vq,lod).b, v1=textureLod(uNoise,vq*2.3+v0*.55,lod+1.2).b, vein=pow(1.-abs(v1*2.-1.),9.)*smoothstep(.25,.7,v0); road=mix(road,lum>.45?road*vec3(.70,.69,.70):road*1.5+.03,vein*.55*uTilt*(1.-low));
+      if(id==7){ vec2 c=floor(pc); float q=mod(c.x+c.y,2.); road*=mix(1.,.80+.20*q,fd); gloss*=mix(1.,.5+q,fd); }
+      float wear=smoothstep(.30,.72,mb.b+.35*(mc.b-.5)), wet=smoothstep(.56,.74,mb.a)*uTilt*(1.-.55*lum); road*=mix(1.,.95+.07*mb.b+.16*(mc.b-.5),.35+.65*uTilt); gloss=mix(gloss,1.,wet*.75); slope*=1.-.65*wet; road*=1.-.22*wet; shine=1.-.62*smoothstep(.25,.7,lum);
+      // paint, worn where the surface is worn
+      float b0=D-uSecB[k].x, paint=0.; if(k>0&&b0>300.*U&&b0<520.*U){ float m=mod(x/uRw*8.5+.5,1.)-.5; paint=max(paint,step(ax,uRw*.94)*clamp((.24-abs(m))/(fw.x/uRw*8.5)+.5,0.,1.)); }
+      paint=max(paint,ln(ax,2.5,fw.x)*step(.5,fract(D/150.))); float wv=(D-uSecB[k].y)/uSecB[k].z, wu=x/(uRw*1.84)+.5; if(k<10&&wv>0.&&wv<1.&&wu>0.&&wu<1.) paint=max(paint,texture(uDecal,vec2(wu,(float(k)+wv)*150./2048.)).r);
+      paint*=uTilt*(.62+.38*wear); alb=mix(road,ink,paint*.74); inlay*=1.-paint*.95; slope*=1.-paint*.5; gloss=mix(gloss,.35,paint*.5);
+      for(int i=0;i<2;i++){ vec2 q=vW-uPad[i].xy; float l=length(q), R=uPad[i].z; if(uPad[i].w>0.&&l<R*1.2){ inlay=max(inlay,ln(abs(l-R),2.2,f)*uPad[i].w); inlay=max(inlay,ln(abs(l-R*.94),.8,f)*uPad[i].w); float in1=1.-smoothstep(R*.92,R*.94,l); slope*=1.-.85*in1*uPad[i].w; gloss=mix(gloss,.95,in1*uPad[i].w); } } // a polished plinth under the form
+    }
+    vec3 col0=vec3(.030,.032,.040); if(inR<1.){ // raked dunes in the dark
+      float gv=1.-smoothstep(1.,4.,f/U); vec4 gr0=texture(uNoise,vW/(96.*U)); float q=(w+vT.z*1.1+38.*U*(mb.b-.5))/(44.*U), fq=max(fwidth(q),1e-4), fd=1.-smoothstep(.25,.8,fq); vec2 so=(mc.rg-.5)*.45*(1.-smoothstep(2.,9.,f)); so+=(gr0.rg-.5)*1.1*gv; so.x+=sign(x)*(cos(q*6.28318)+.42*cos(q*12.56637))*.72*fd; so-=vT.xy*vec2(1.,1.);
+      slope=mix(so,slope,inR); alb=mix(vec3(.158,.158,.182)*(.78+.34*mb.b)*(1.+(gr0.r+gr0.g-1.)*1.3*gv)*(1.-.55*exp(-max(w-33.*U,0.)/(26.*U))),alb,inR); gloss=mix(.10,gloss,inR); inlay*=inR; cav=mix(1.-.30*fd*(.5+.5*sin(q*6.28318)),cav,inR);
+    }
+    float kerb=smoothstep(-.5*fw.x,.5*fw.x,w)*(1.-smoothstep(30.*U,31.*U,w))*uTilt; // black granite, one block after another, with a line of brass let in
+    if(kerb>0.){ float face=1.-smoothstep(1.1*U,2.6*U,w), jl=150.*U, jd=(.5-abs(fract(D/jl)-.5))*jl; vec3 rb=rnd3(vec2(floor(D/jl),sign(x)*3.)); float jf=1.-smoothstep(2.,7.,fw.y/U);
+      alb=mix(alb,vec3(.105,.108,.122)*(.75+.5*rb.x)*(1.+(mc.b-.5)*1.1),kerb); gloss=mix(gloss,.86,kerb); slope=mix(slope,(mc.rg-.5)*.30+(rb.yz-.5)*.07+vec2(-sign(x)*(face*5.+.9*exp(-max(w-2.*U,0.)/(1.6*U)))+sign(x)*.9*smoothstep(27.*U,30.*U,w),0.),kerb);
+      inlay=mix(inlay,ln(abs(w-7.5*U),1.3*U,fw.x),kerb); cav=mix(cav,1.-.75*ln(jd,1.3*U,fw.y)*jf,kerb); inlay*=1.-kerb*ln(jd,1.3*U,fw.y)*jf; shine=mix(shine,1.,kerb); dip*=1.-kerb; }
+    cav*=1.-uTilt*inR*.42*exp(-max(uRw-ax,0.)/(15.*U)); // the corner where road meets kerb
+    vec3 l=normalize(vec3(slope*mix(.26,1.,uTilt),1.)), n=normalize(X*l.x+T*l.y+N*l.z);
+
+    /* --- the sun: soft shadows that sharpen where things touch the ground --- */
+    float sh=1.; if(uShOn>.5){ vec3 q=toSun(vP); if(all(lessThan(abs(q-.5),vec3(.49)))){ float a=ign(gl_FragCoord.xy)*6.28318, bl=0., bn=0.; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));
+        for(int i=0;i<10;i++){ float r=sqrt((float(i)+.5)/10.), t=float(i)*2.39996; float z=texture(uSh,q.xy+R*vec2(cos(t),sin(t))*r*.040).r; if(z<q.z-.004){ bl+=z; bn+=1.; } }
+        if(bn>0.){ float pen=clamp((q.z-bl/bn)*.34,.0022,.042), s=0.; for(int i=0;i<28;i++){ float r=sqrt((float(i)+.5)/28.), t=float(i)*2.39996; s+=texture(uSoft,vec3(q.xy+R*vec2(cos(t),sin(t))*r*pen,q.z-.004)); } sh=mix(1.,smoothstep(0.,1.,s/28.),mix(.55,1.,uTilt)); } } }
+    { float kl=dot(uL,X)*sign(x), kw=24.*U*kl/max(dot(uL,N),.2); if(kl>0.&&uTilt>.02) sh*=1.-.8*uTilt*inR*(1.-smoothstep(kw-4.*U,kw+4.*U,uRw-ax)); } sh*=1.-.72*dip; // the kerb's own shadow, and the carving's
+    // maples somewhere out of sight: their leaves move over the road, thickest near its edges
+    float ko=1.; if(uTilt>.02){ vec2 kp=vW/(880.*U)+vec2(.010*sin(uTime*.8+D*.0016)+.006*sin(uTime*1.9),.012*sin(uTime*.63+x*.003)); float kl=max(1.6,log2(f*1024./(880.*U))), a=ign(gl_FragCoord.xy)*1.5708, s=0., s2=0.; mat2 R=mat2(cos(a),sin(a),-sin(a),cos(a));
+      for(int i=0;i<5;i++){ float t=float(i)*1.2566; vec2 o=R*vec2(cos(t),sin(t)); s+=textureLod(uLeaf,kp+o*.0032,kl).r; s2+=textureLod(uLeaf,kp.yx*.62+vec2(.31,.17)+vec2(.014*sin(uTime*.5),0.)+o*.0085,kl+1.).r; }
+      float grove=smoothstep(.40,.78,texture(uNoise,vW/(3100.*U)+.13).b+.34*min(ax/uRw,1.3)-.10); ko=1.-uTilt*grove*(1.-(1.-.52*s*.2)*(1.-.34*s2*.2)); }
+    float nl=max(dot(n,uL),0.), base=max(dot(N,uL),.05), nv=max(dot(n,V),.001); vec3 sun=mix(vec3(1.10,1.04,.95),vec3(1.14,1.05,.92),uTilt)*ko*sh, H=normalize(uL+V), amb=mix(vec3(.30,.31,.36),vec3(.44,.47,.54),n.y*.5+.5);
+    float flat0=mix(1.,1./(base*.92+.44),1.-uTilt); // lying flat it must match the colour of the sheet
+    float rough=mix(.62,.16,gloss), a2=pow(rough,4.), nh=max(dot(n,H),0.), dd=nh*nh*(a2-1.)+1., spec=a2/(3.14159*dd*dd)*.25;
+    vec3 col=alb*(amb*cav+sun*nl*.92)*flat0*mix(1.,.86,uTilt)+sun*min(spec,3.)*mix(.05,.16,gloss)*uTilt*mix(vec3(1.),alb+.25,.4);
+
+    /* --- lamps along the edge, each with its own pool of light --- */
+    float lk=floor(D/uLamp+.5); if(uTilt>.05) for(int j=-1;j<=1;j++) for(int sd=-1;sd<=1;sd+=2){ vec3 e=vec3(float(sd)*(uRw+170.*U)-x,-((lk+float(j))*uLamp-D),92.*U-max(vT.z,0.)*.2); float d2=dot(e,e); e/=sqrt(d2); vec3 le=X*e.x+T*e.y+N*e.z; float fl=.92+.08*sin(uTime*7.+lk*3.+float(sd)); float at=30000.*U*U/(d2+9000.*U*U)*fl; float hs=pow(max(dot(n,normalize(le+V)),0.),mix(14.,90.,gloss)); col+=vec3(1.,.56,.22)*at*uTilt*(alb*max(dot(n,le),0.)*.62+hs*mix(.05,.55,gloss)); }
+
+    /* --- metal inlay, and light travelling through it --- */
+    if(inlay>.003){ vec3 g=(kk==0||kk==8||kk==10)&&kerb<.5?vec3(.55,.55,.57):vec3(.95,.70,.30), r=reflect(-V,n); float run=pow(.5+.5*sin(D/(300.*U)+uTime*1.8+x/(700.*U)),14.); vec3 m=g*(env(r)*.85+sun*nl*.5+min(spec,2.)*.4)+g*run*(.55+1.3*uVel); col=mix(col,m,clamp(inlay,0.,1.)); }
+    /* --- what stands on it, mirrored --- */
+    if(uRefOn>.5&&uTilt>.02){ vec2 uv=gl_FragCoord.xy/(uRes*uDpr), j=l.xy*vec2(.045,-.060); float sp=mix(.012,.0015,gloss); vec4 r=vec4(0.); float a=ign(gl_FragCoord.xy)*6.28318; for(int i=0;i<4;i++){ float t=a+float(i)*1.5708; r+=texture(uRef,uv+j+vec2(cos(t)*.6,sin(t)*1.5)*sp); } r*=.25; float fr=.04+.96*pow(1.-nv,4.); float amt=clamp(gloss*(.16+fr*1.1),0.,.62)*uTilt*max(inR,kerb)*shine; col=mix(col,r.rgb/max(r.a,.001),r.a*amt); col+=env(reflect(-V,n))*fr*gloss*.30*uTilt*(1.-r.a)*inR; }
+
+    /* --- runway lights, day markers --- */
+    float st=74.*U, id=floor(D/st+.5); vec2 lp=vec2(w-19.*U,D-id*st); float ll=length(lp), ph=fract(id/26.+uTime*.42), on=.22+1.1*exp(-ph*7.)+uVel*.6; col+=(vec3(1.,.93,.82)*(1.-smoothstep(3.6*U-f*.5,3.6*U+f*.5,ll))*1.1+vec3(1.,.62,.30)*exp(-ll/(9.*U))*.35)*on*uTilt*min(1.,5.*U/f);
+    float nn=floor(D/uTick+.5); if(nn>0.&&nn<37.5&&w>60.*U&&w<190.*U){ float v=(D-nn*uTick)/(76.*U)+.5, u=(x>0.?w-60.*U:130.*U-(w-60.*U))/(130.*U); if(v>0.&&v<1.) col+=texture(uDecal,vec2((mod(nn,10.)+u)*200./2048.,(1700.+(floor(nn/10.)+v)*60.)/2048.)).r*.50*uTilt; }
+    col+=bw*vec3(1.,.72,.40)*.42*uTilt;
+    float pd=exp(-dot(gl_FragCoord.xy/uDpr-uPtr,gl_FragCoord.xy/uDpr-uPtr)/(2.*170.*170.)); col*=1.+.16*pd*uTilt;
+
+    // distance: haze in the colour of the light
+    float fr=smoothstep(2300.*U,6900.*U,vRel); col=mix(col,vec3(.040,.040,.058)+vec3(.30,.13,.07)*smoothstep(5200.*U,7400.*U,vRel)*.35,fr*.93*uTilt);
+    col=mix(col,col/(1.+max(max(col.r,max(col.g,col.b))-1.,0.)),.8); col+=(ign(gl_FragCoord.xy+fract(uTime)*61.)-.5)*.010;
     o=vec4(col*uFade,1.);
   }`;
 
-  /* ---- shadows: every particle dropped onto the road, darkest wins so they never pile up ---- */
-  const SHADE_VS = GLSL_COMMON + `
-  layout(location=0) in vec4 aPos; layout(location=2) in vec4 aCol;
-  uniform vec2 uRes; uniform float uDpr,uSizeK,uAmt; uniform vec3 uO,uNrm;
+  /* ---- roadside: parasols, lamps, pinwheels and the gates across the road, in the same bead ---- */
+  const SIDE_VS = HEAD + LIGHT + PROFILE + `
+  layout(location=0) in vec4 aP; layout(location=1) in vec4 aQ; layout(location=2) in vec4 aC;
+  uniform vec4 uAt; uniform vec4 uTurn; // x, s, height, scale · spin, lean back, turn, axis
+  uniform vec2 uRes; uniform float uDpr,uSize,uFade,uMirror,uNear; out vec3 vC; out float vPx; out float vA; out float vR;
+  mat2 rot(float a){ float c=cos(a), s=sin(a); return mat2(c,s,-s,c); }
   void main(){
-    vec3 l=normalize(vec3(.50,-.50,-.62)); float h=dot(aPos.xyz-uO,uNrm); vec3 p=aPos.xyz-l*h/dot(l,uNrm)+uNrm*1.5;
-    float ps=${CAM}./max(80.,${CAM}.-p.z), px=aPos.w*ps*uDpr*uSizeK*1.15*smoothstep(.35,.95,aCol.a)*uAmt;
-    gl_Position=px<.4||h<0.?vec4(9.):vec4(p.xy*ps/(uRes*.5),0.,1.); gl_PointSize=max(px,1.4);
+    vec3 p=aP.xyz, n=(aQ.xyz*255.-128.)/127.; float part=aQ.w*255.; if(part>.5){ mat2 r=rot(uTurn.x); if(uTurn.w<.5){ p.xz=r*p.xz; n.xz=r*n.xz; } else { p.xy=r*p.xy; n.xy=r*n.xy; } }
+    if(part>.5||uTurn.w<.5){ mat2 r=rot(uTurn.y); p.yz=r*p.yz; n.yz=r*n.yz; } mat2 r2=rot(uTurn.z); p.xz=r2*p.xz; n.xz=r2*n.xz; p*=uAt.w;
+    vec4 q=prof(uAt.y); vec3 N=vec3(0.,q.zw), T=vec3(0.,q.w,-q.z); float h=p.y+uAt.z; if(uMirror>.5) h=-h; vec3 P=vec3(uAt.x+bend(uAt.y)+p.x,q.x,q.y)+N*h-T*p.z; n=vec3(n.x,0.,0.)+N*n.y-T*n.z; P.xy=roll(P.xy); n.xy=roll(n.xy);
+    vec3 v=normalize(vec3(0.,0.,${CAM}.)-P); float w=${CAM}.-P.z, k=${CAM}./max(w,60.), nv=dot(n,v); if(uMirror<.5&&nv<-.05||w<70.){ gl_Position=vec4(9.); return; }
+    gl_Position=project(P,uRes); float px=uSize*k*uDpr; vR=uSize*.5/(2.*5600.); vPx=max(px,1.2); gl_PointSize=min(vPx,40.); vA=clamp(px,0.,1.)*uFade*smoothstep(80.,420.,w)*smoothstep(uNear,uNear+380.,w); if(vA<.02) gl_Position=vec4(9.);
+    float haze=smoothstep(.40,.96,(uAt.y-uSpan.x)/uSpan.y); vC=mix(shade(aC.rgb,n,v,floor(aC.a*255.+.5),1.)*1.02,vec3(.045,.043,.058),haze*(aC.a>.0115?.55:.92));
   }`;
-  const SHADE_FS = `#version 300 es
-  precision mediump float; uniform vec3 uShade; out vec4 o; void main(){ vec2 p=gl_PointCoord*2.-1.; if(dot(p,p)>1.) discard; o=vec4(uShade,1.); }`;
-
-  /* ---- roadside: lanterns, bamboo, carp streamers, and dust in the air ---- */
-  const SIDE_VS = `#version 300 es
-  precision highp float; precision highp int;
-  layout(location=0) in vec4 aP; layout(location=1) in vec4 aC; // x, D, height, flutter · rgb, size
-  uniform vec2 uRes; uniform float uS,uDpr,uTime,uFade,uTilt; out vec4 vC;` + PROFILE + `
-  void main(){
-    float s=uS-aP.y; vec4 q=prof(s); vec3 n=vec3(0.,q.z,q.w); float t=uTime;
-    vec3 p=vec3(aP.x,q.x,q.y)+n*aP.z*uTilt;
-    if(aP.w>0.){ p.y+=sin(aP.x*.03-t*4.)*9.*aP.w; p+=n*cos(aP.x*.021-t*3.1)*8.*aP.w; }
-    else if(aP.w<0.){ p+=vec3(sin(t*.5+aP.y),0.,0.)*22.+n*sin(t*.7+aP.x)*18.; }
-    float w=${CAM}.-p.z; float k=${CAM}./max(w,60.); gl_Position=project(p,uRes);
-    float px=aC.a*255./24.*k*uDpr; float a=uFade*smoothstep(uSpan.x+uSpan.y,uSpan.x+uSpan.y*.62,s)*clamp(px,0.,1.)*(aP.w<0.?.75:1.);
-    vC=vec4(aC.rgb*a,a); gl_PointSize=max(px,1.); if(w<80.||s<uSpan.x+20.||a<.02) gl_Position=vec4(9.,9.,9.,1.);
-  }`;
-  const SIDE_FS = `#version 300 es
-  precision mediump float; in vec4 vC; out vec4 o; void main(){ vec2 p=gl_PointCoord*2.-1.; if(dot(p,p)>1.) discard; o=vC; }`;
 
   /* ---- slabs: real boxes that carry the copy ---- */
-  const SLAB_VS = `#version 300 es
-  precision highp float; precision highp int;
-  uniform mat4 uM; uniform vec4 uR; uniform float uT; uniform vec2 uRes; uniform int uFace; out vec2 vP;
+  const SLAB_VS = HEAD + `
+  uniform mat4 uM; uniform vec4 uR; uniform float uT,uMirror; uniform vec2 uRes; uniform vec3 uO,uN; uniform int uFace; out vec2 vP; out vec3 vN;
   vec4 project(vec3 p, vec2 res){ float w=max(${CAM}.-p.z,40.); return vec4(p.xy*${CAM}./(res*.5),clamp(-p.z/${DEPTH}.,-1.,1.)*w,w); }
   void main(){
     vec2 q=vec2(float(gl_VertexID%2),float(gl_VertexID/2)); vec3 p; vec2 sz=uR.zw;
-    if(uFace==0){ vP=q*(sz+8.)-4.; p=vec3(uR.xy+vP,0.); } // a margin for a smooth edge
-    else if(uFace==1){ vP=vec2(q.x*sz.x,q.y*uT); p=vec3(uR.x+q.x*sz.x,uR.y+sz.y,-q.y*uT); }
-    else if(uFace==2){ vP=vec2(q.x*sz.x,q.y*uT); p=vec3(uR.x+q.x*sz.x,uR.y,-q.y*uT); }
-    else { vP=vec2(q.x*sz.y,q.y*uT); p=vec3(uFace==3?uR.x:uR.x+sz.x,uR.y+q.x*sz.y,-q.y*uT); }
-    gl_Position=project((uM*vec4(p,1.)).xyz,uRes);
+    if(uFace==0){ vP=q*(sz+8.)-4.; p=vec3(uR.xy+vP,0.); vN=vec3(0.,0.,1.); } // a margin for a smooth edge
+    else if(uFace==1){ vP=vec2(q.x*sz.x,q.y*uT); p=vec3(uR.x+q.x*sz.x,uR.y+sz.y,-q.y*uT); vN=vec3(0.,1.,0.); }
+    else if(uFace==2){ vP=vec2(q.x*sz.x,q.y*uT); p=vec3(uR.x+q.x*sz.x,uR.y,-q.y*uT); vN=vec3(0.,-1.,0.); }
+    else { vP=vec2(q.x*sz.y,q.y*uT); p=vec3(uFace==3?uR.x:uR.x+sz.x,uR.y+q.x*sz.y,-q.y*uT); vN=vec3(uFace==3?-1.:1.,0.,0.); }
+    vN=normalize(mat3(uM)*vN); vec3 P=(uM*vec4(p,1.)).xyz; if(uMirror>.5) P-=2.*dot(P-uO,uN)*uN; gl_Position=project(P,uRes);
   }`;
-  const SLAB_FS = `#version 300 es
-  precision highp float; precision highp int; in vec2 vP; uniform vec4 uR; uniform int uFace; uniform vec3 uTop,uSide,uLine; uniform float uT,uFade; out vec4 o;
+  const SLAB_FS = HEAD + `
+  in vec2 vP; in vec3 vN; uniform vec4 uR; uniform int uFace; uniform vec3 uTop,uSide,uLine,uL; uniform float uT,uFade; out vec4 o;
   void main(){
-    vec2 fw=max(fwidth(vP),vec2(1e-4)); float f=max(fw.x,fw.y);
-    if(uFace==0){ vec2 e=min(vP,uR.zw-vP); float d=min(e.x,e.y); float al=e.x<e.y?vP.y:vP.x; float dt=length(vec2(d-5.,mod(al-5.,6.)-3.)); float a=(1.-smoothstep(1.0-f*.5,1.0+f*.5,dt)); float c=clamp(d/f+.5,0.,1.); if(c<=0.) discard; o=vec4(mix(uTop,uLine,a*.62)*uFade*c,c); }
-    else { float g=1.-vP.y/uT; vec3 c=uSide*(uFace==1?1.:.80)*(.78+.22*g); c=mix(c,uLine,(1.-smoothstep(.6,.6+fw.y,vP.y))*.55); o=vec4(c*uFade,1.); }
+    vec2 fw=max(fwidth(vP),vec2(1e-4)); float f=max(fw.x,fw.y), li=max(dot(normalize(vN),uL),0.);
+    if(uFace==0){ vec2 e=min(vP,uR.zw-vP); float d=min(e.x,e.y), c=clamp(d/f+.5,0.,1.); if(c<=0.) discard; float bev=1.-smoothstep(1.2,1.2+f,d); vec2 g=vP/uR.zw; vec3 t=uTop*(1.+.018*(g.x*-1.+(1.-g.y)))+bev*.10*(e.y<e.x?1.:-.4); o=vec4(t*uFade*c,c); }
+    else { vec3 c=uSide*(.42+.80*li)*(.82+.18*(1.-vP.y/uT)); c=mix(c,uLine,(1.-smoothstep(.7,.7+fw.y,vP.y))*.35); o=vec4(c*uFade,1.); }
   }`;
 
-  /* ---- lettering: headlines sampled from the DOM, cut out in particles and set on the road ---- */
-  const INK_VS = GLSL_COMMON + `
+  /* ---- lettering: headlines sampled from the DOM, cut out in beads and set on the road ---- */
+  const INK_VS = HEAD + `
+  float hash(float n){ return fract(sin(n*12.9898)*43758.5453); }
+  vec3 flow(vec3 p, float t){ vec3 a=vec3(sin(p.y*1.7+t)+sin(p.z*1.3-t*.7),sin(p.z*1.6+t*.9)+sin(p.x*1.4-t*.8),sin(p.x*1.8-t*.6)+sin(p.y*1.2+t*1.1)); vec3 q=p*2.3+a; return a*.5+.5*vec3(sin(q.y-t),sin(q.z+t),sin(q.x-t*1.3)); }
   layout(location=0) in vec2 aXY; layout(location=1) in vec4 aC; layout(location=2) in vec3 aK; // k: order 0..1, seed, size in css px
   uniform mat4 uMat; uniform vec2 uRes; uniform float uDpr,uIn,uOut,uTime,uStep,uAlpha,uPtrS,uTiltK,uThick; uniform vec2 uPtr; uniform vec3 uSideC; uniform int uLayers;
   out vec4 vC;
@@ -327,24 +370,41 @@
     vec3 q=vec3(aXY,lz); q+=inv*vec3(a.x*190.+f.x*80.,40.+a.y*150.,220.*s3+60.*f.z); q+=x*vec3(f.x*150.+a.x*170.,-120.-160.*s2,200.*s3);
     vec3 p=(uMat*vec4(q,1.)).xyz; float w=${CAM}.-p.z, ps=${CAM}./max(w,60.); vec2 sc=p.xy*ps;
     vec2 pq=sc-uPtr; float g=exp(-dot(pq,pq)/(2.*62.*62.))*uPtrS; sc+=normalize(pq+.001)*g*(16.+52.*s2)+f.xy*g*22.;
-    if(front) sc+=.10/uDpr*vec2(sin(uTime*1.7+s*50.),cos(uTime*1.3+s2*50.))*(1.-uTiltK);
     float mv=clamp(inv*3.+x*3.+g*1.5+uTiltK,0.,1.), al=uAlpha*smoothstep(0.,.35,t)*(1.-smoothstep(.45,1.,x))*mix(aC.a,1.,mv*.45);
     float sz=mix(aK.z,max(aK.z*1.25,uStep*1.15),mv)*(1.+inv*.9+x*.6+g*.8)*uDpr*ps*length(uMat[0].xyz);
-    vec3 c=aC.rgb+(s2-.5)*.10; if(!front){ c=uSideC*(.85+.3*s2); sz=max(sz,uStep*1.35*uDpr*ps); }
+    vec3 c=aC.rgb; if(!front){ c=uSideC*(.72+.28*float(gl_InstanceID+1)/float(uLayers)); sz=max(sz,uStep*1.35*uDpr*ps); }
     vC=vec4(c,al); gl_PointSize=max(sz,1.);
     gl_Position=al<.01||w<80.?vec4(9.,9.,9.,1.):vec4(sc/(uRes*.5),clamp((-p.z-3.)/${DEPTH}.,-1.,1.),1.);
   }`;
   const INK_FS = `#version 300 es
   precision highp float; in vec4 vC; out vec4 o; void main(){ float r=length(gl_PointCoord*2.-1.); float a=(1.-smoothstep(.62,1.05,r))*vC.a; if(a<.02) discard; o=vec4(vC.rgb*a,a); }`;
 
-  const MODES = { koi: 1, crane: 2, wave: 3, bonsai: 4, curve: 5, bowl: 6, daruma: 7, fuji: 8, enso: 9, wall: 10, scene: 11, torii: 12, wordmark: 13, temari: 0, kanji: 0 };
+  const MODES = { kabuto: 1, kumiko: 2, ogi: 3, kitsune: 4, pagoda: 5, karakuri: 6, ryu: 7, katana: 8, taiko: 9, shinkansen: 10, garden: 11, mizuhiki: 12, kendama: 13, maneki: 14, wordmark: 15, sun: 16, wall: 17 };
 
   function compose(x, y, z, s, rx, ry, rz) { // T · S · Rx · Ry · Rz, column major
     const a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz);
-    return new Float32Array([
-      s * c * e, s * (a * f + b * d * e), s * (b * f - a * d * e), 0,
-      -s * c * f, s * (a * e - b * d * f), s * (b * e + a * d * f), 0,
-      s * d, -s * b * c, s * a * c, 0, x, y, z, 1]);
+    return new Float32Array([s * c * e, s * (a * f + b * d * e), s * (b * f - a * d * e), 0, -s * c * f, s * (a * e - b * d * f), s * (b * e + a * d * f), 0, s * d, -s * b * c, s * a * c, 0, x, y, z, 1]);
+  }
+
+  /* tileable noise, made once: r,g slope of the grain · b clouds · a puddles */
+  function noiseMap(n) {
+    let sd = 9; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647, lat = {}, L = p => lat[p] || (lat[p] = Float32Array.from({ length: p * p }, R));
+    const layer = p => { const l = L(p), o = new Float32Array(n * n), k = p / n; for (let y = 0; y < n; y++) { const fy = y * k, Y = fy | 0, v0 = fy - Y, v = v0 * v0 * (3 - 2 * v0), a = Y % p * p, b = (Y + 1) % p * p; for (let x = 0; x < n; x++) { const fx = x * k, X = fx | 0, u0 = fx - X, u = u0 * u0 * (3 - 2 * u0), X1 = (X + 1) % p, p0 = l[a + X], p1 = l[a + X1], q0 = l[b + X], q1 = l[b + X1], t = p0 + (p1 - p0) * u; o[y * n + x] = t + (q0 + (q1 - q0) * u - t) * v; } } return o; };
+    const sum = (ps, g) => { const o = new Float32Array(n * n); let A = 1, T = 0; for (const p of ps) { const l = layer(p); for (let i = 0; i < o.length; i++) o[i] += A * l[i]; T += A; A *= g; } for (let i = 0; i < o.length; i++) o[i] /= T; return o; };
+    const h = sum([32, 64, 128, 256], .8), c = sum([4, 8, 16, 32, 64], .52), w = sum([5, 10, 20, 40], .5), o = new Uint8Array(n * n * 4), cl = v => v < 0 ? 0 : v > 255 ? 255 : v;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const i = y * n + x, r = y * n + (x + 1) % n, u = (y + 1) % n * n + x; o[i * 4] = cl(128 - (h[r] - h[i]) * 900); o[i * 4 + 1] = cl(128 - (h[u] - h[i]) * 900); o[i * 4 + 2] = cl((c[i] - .5) * 1.9 * 255 + 128); o[i * 4 + 3] = cl((w[i] - .5) * 1.9 * 255 + 128); }
+    return o;
+  }
+
+  /* maple leaves on their twigs, seamless, for the shade that moves over the road */
+  function leafMap(n) {
+    let sd = 77; const R = () => (sd = (sd * 16807) % 2147483647) / 2147483647, c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = n; g.fillStyle = '#000'; g.fillRect(0, 0, n, n); g.fillStyle = g.strokeStyle = '#fff'; g.lineCap = 'round';
+    const lobes = [[-2.15, .42], [-1.38, .74], [-.68, .95], [0, 1.06], [.68, .95], [1.38, .74], [2.15, .42]];
+    const leaf = r => { g.beginPath(); g.moveTo(0, r * .10); lobes.forEach(([a, l], i) => { const p = (q, k) => [Math.sin(q) * r * k, -Math.cos(q) * r * k]; const m = i ? (a + lobes[i - 1][0]) / 2 : a - .5; g.lineTo(...p(m, .24)); g.quadraticCurveTo(...p(a - .17, l * .62), ...p(a, l)); g.quadraticCurveTo(...p(a + .17, l * .62), ...p(i < 6 ? (a + lobes[i + 1][0]) / 2 : a + .5, .24)); }); g.closePath(); g.fill(); g.lineWidth = r * .05; g.beginPath(); g.moveTo(0, 0); g.lineTo(0, r * .62); g.stroke(); };
+    for (let i = 0; i < 15; i++) { const X = R() * n, Y = R() * n, A = R() * 6.283, L = n * (.16 + R() * .16), cv = (R() - .5) * .9, items = Array.from({ length: 11 }, (_, k) => [k / 10, k % 2 ? 1 : -1, R(), R()]);
+      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) { g.save(); g.translate(X + ox * n, Y + oy * n); g.rotate(A); g.lineWidth = n * .0032; g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(L * .5, L * cv * .5, L, L * cv); g.stroke();
+        for (const [t, s, a, b] of items) { g.save(); g.translate(L * t, L * cv * t * t + s * n * .016); g.rotate(s * (1 + a * .9) + 1.57); g.scale(1, .72 + b * .28); leaf(n * (.026 + b * .020)); g.restore(); } g.restore(); } }
+    return c;
   }
 
   function Engine(canvas, opts) {
@@ -357,35 +417,49 @@
       const p = gl.createProgram(), a = sh(gl.VERTEX_SHADER, v), b = sh(gl.FRAGMENT_SHADER, f); gl.attachShader(p, a); gl.attachShader(p, b);
       if (tf) gl.transformFeedbackVaryings(p, tf, gl.INTERLEAVED_ATTRIBS); gl.linkProgram(p); const o = { p, u: {} }; pending.push([o, a, b]); return o;
     };
-    const sim = prog(SIM_VS, NULL_FS, ['oPos', 'oVel', 'oCol', 'oNrm']), draw = prog(DRAW_VS, DRAW_FS), roadP = prog(ROAD_VS, ROAD_FS), shade = prog(SHADE_VS, SHADE_FS), sideP = prog(SIDE_VS, SIDE_FS), slabP = prog(SLAB_VS, SLAB_FS), ink = prog(INK_VS, INK_FS);
-    for (const [o, a, b] of pending) {
+    // The movement shader knows every form and takes seconds to compile. So the page opens on a small one that only knows
+    // the helmet, and the full one is compiled in the background and takes over when it is ready.
+    const later = gl.getExtension('KHR_parallel_shader_compile'), outs = ['oPos', 'oVel', 'oCol', 'oNrm'];
+    const first = SIM_VS.replace('order(uModeA,', 'order(1,').replace('animate(mode,P,', 'animate(1,P,').replace('animate(mode,Pp,', 'animate(1,Pp,').replace('flight(mode,d,pos,uTime,h1,vec3(h1,h2,h3))', '(cur?flight(1,d,pos,uTime,h1,vec3(h1,h2,h3)):flight(0,d,pos,uTime,h1,vec3(h1,h2,h3)))');
+    let sim = prog(later ? first : SIM_VS, NULL_FS, outs), full = null; const draw = prog(DRAW_VS, BEAD_FS), plain = prog(ROAD_VS, later ? ROAD_FS.replace('QUICK=false', 'QUICK=true') : ROAD_FS), sunP = prog(SUN_VS, SUN_FS), sunQ = prog(SUNQ_VS, SUNQ_FS), sideP = prog(SIDE_VS, BEAD_FS), slabP = prog(SLAB_VS, SLAB_FS), ink = prog(INK_VS, INK_FS);
+    const settle = ([o, a, b]) => {
       if (!gl.getProgramParameter(o.p, gl.LINK_STATUS)) throw new Error('KaiŹen shader: ' + [gl.getShaderInfoLog(a), gl.getShaderInfoLog(b), gl.getProgramInfoLog(o.p)].join('\n'));
       const n = gl.getProgramParameter(o.p, gl.ACTIVE_UNIFORMS); for (let i = 0; i < n; i++) { const u = gl.getActiveUniform(o.p, i); o.u[u.name] = gl.getUniformLocation(o.p, u.name); }
-    }
+    };
+    pending.splice(0).forEach(settle); const held = [];
+    full = !!later; let roadP = plain, rich = null; const learn = () => { if (full === true) { prog(ROAD_VS, ROAD_FS); rich = pending.pop(); prog(SIM_VS, NULL_FS, outs); full = pending.pop(); } };
+    const takeOver = () => { if (!full || full === true || !gl.getProgramParameter(full[0].p, later.COMPLETION_STATUS_KHR)) return; settle(full); sim = full[0]; full = null; held.splice(0).forEach(n => { ready[n] = true; }); };
+    const paveOver = () => { if (rich && gl.getProgramParameter(rich[0].p, later.COMPLETION_STATUS_KHR)) { settle(rich); gl.deleteProgram(roadP.p); roadP = rich[0]; rich = null; } }; // the road, too: first a simple surface, then the carved one
 
     /* targets */
     const tex = (unit, fmt) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.texStorage3D(gl.TEXTURE_2D_ARRAY, 1, fmt, W, H, names.length); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.NEAREST); return t; };
     tex(0, gl.RGBA32F); tex(1, gl.RGBA8); tex(2, gl.RGBA8);
-    const tG = gl.createTexture(); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tG); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
+    const tex2 = (unit, set) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); set(); return t; }, par = (...a) => { for (let i = 0; i < a.length; i += 2) gl.texParameteri(gl.TEXTURE_2D, a[i], a[i + 1]); };
+    const aniso = gl.getExtension('EXT_texture_filter_anisotropic'), sharp = k => { if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(k, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); };
+    tex2(3, () => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, 512, 512, 0, gl.RGBA, gl.UNSIGNED_BYTE, noiseMap(512)); gl.generateMipmap(gl.TEXTURE_2D); par(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR, gl.TEXTURE_MAG_FILTER, gl.LINEAR); sharp(8); });
+    /* the sun's depth map, and the mirror image at half size */
+    const SHN = opts.small ? 768 : 1280, tS = tex2(6, () => { gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, SHN, SHN); par(gl.TEXTURE_MIN_FILTER, gl.NEAREST, gl.TEXTURE_MAG_FILTER, gl.NEAREST, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); });
+    const fS = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fS); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, tS, 0); gl.drawBuffers([gl.NONE]); gl.readBuffer(gl.NONE);
+    const fR = gl.createFramebuffer(), dR = gl.createRenderbuffer(); let tR = null, rw = 0, rh = 0;
+    tex2(8, () => { gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, leafMap(1024)); gl.generateMipmap(gl.TEXTURE_2D); par(gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR, gl.TEXTURE_MAG_FILTER, gl.LINEAR); });
+    const soft = gl.createSampler(); for (const [k, v] of [[gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.samplerParameteri(soft, k, v);
+    gl.bindSampler(9, soft); gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, tS); // the same depths, read with a comparison and smoothed
+    const mirror = (w, h) => { if (w === rw && h === rh) return; rw = w; rh = h; if (tR) gl.deleteTexture(tR); tR = tex2(7, () => { gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h); par(gl.TEXTURE_MIN_FILTER, gl.LINEAR, gl.TEXTURE_MAG_FILTER, gl.LINEAR, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); });
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fR); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tR, 0); gl.bindRenderbuffer(gl.RENDERBUFFER, dR); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, dR); gl.bindFramebuffer(gl.FRAMEBUFFER, null); };
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     const ready = {};
     const upload = (name, d) => {
       const i = names.indexOf(name), put = (u, type, data) => { gl.activeTexture(gl.TEXTURE0 + u); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, W, H, 1, gl.RGBA, type, data); };
-      put(0, gl.FLOAT, d.pos); put(1, gl.UNSIGNED_BYTE, d.nrm); put(2, gl.UNSIGNED_BYTE, d.col); ready[name] = true;
+      put(0, gl.FLOAT, d.pos); put(1, gl.UNSIGNED_BYTE, d.nrm); put(2, gl.UNSIGNED_BYTE, d.col); if (full && name !== 'kabuto') held.push(name); else ready[name] = true;
     };
-    const glyphs = cv => { gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, tG); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, cv); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); };
-
     /* road paint and the side profile */
     const tD = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tD); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
-    const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
-    const decal = cv => { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tD); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, cv); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT))); };
+    const decal = cv => { gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tD); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, gl.RED, gl.UNSIGNED_BYTE, cv); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); sharp(8); };
     const tP = gl.createTexture(); gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, tP); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, PN, 1); for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.NEAREST);
     const profile = data => { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, tP); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, PN, 1, gl.RGBA, gl.FLOAT, data); };
-    let sideV = null, sideN = 0, sideB = null;
-    const sides = (pos, col) => { // static points beside the road
-      if (sideB) { sideB.forEach(b => gl.deleteBuffer(b)); gl.deleteVertexArray(sideV); }
-      sideV = gl.createVertexArray(); gl.bindVertexArray(sideV); sideB = [[pos, gl.FLOAT, false], [col, gl.UNSIGNED_BYTE, true]].map(([d, t, n], i) => { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, t, n, 0, 0); return b; });
-      gl.bindVertexArray(null); sideN = pos.length / 4;
-    };
+    /* the road mesh, and the things that stand beside it */
+    const mesh = gl.createVertexArray(); gl.bindVertexArray(mesh); { const ix = new Uint32Array((ROWS - 1) * (COLS - 1) * 6); let k = 0; for (let r = ROWS - 2; r >= 0; r--) for (let c = 0; c < COLS - 1; c++) { const a = r * COLS + c; ix.set([a, a + 1, a + COLS, a + 1, a + COLS + 1, a + COLS], k); k += 6; } gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, ix, gl.STATIC_DRAW); mesh.n = k; } gl.bindVertexArray(null);
+    const props = {}; const prop = (name, d) => { const v = gl.createVertexArray(); gl.bindVertexArray(v); [[d.pos, gl.FLOAT, false], [d.nrm, gl.UNSIGNED_BYTE, true], [d.col, gl.UNSIGNED_BYTE, true]].forEach(([a, t, n], i) => { gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, a, gl.STATIC_DRAW); gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, t, n, 0, 0); }); gl.bindVertexArray(null); const [k, l] = name.split(':'); (props[k] = props[k] || [])[+l] = { v, n: d.pos.length / 4, d: d.d }; };
 
     /* state: two interleaved buffers, 16 floats each */
     const init = new Float32Array(N * 16), RW = opts.width, RH = opts.height;
@@ -397,14 +471,16 @@
     const empty = gl.createVertexArray(); let cur = 0;
 
     const E = {
-      gl, N, count: N, w: RW, h: RH, dpr: 1, time: 0, ready, upload, glyphs, compose, decal, profile, sides, PN,
-      A: { name: null }, B: { name: null }, since: 99, inks: [], snap: 1,
-      ink: [0.1, 0.1, 0.1], dim: 1, fade: 1, light: 1, ambient: 0.05, turb: 1500, stag: 0.55, sweep: [0.7, 0.35], k: 40,
-      ptr: [9999, 9999, 0, 0], ptrF: 0, ptrR: 80, ptrS: 0, shock: [0, 0, 9, 0],
+      gl, N, learn, get paved() { return !full && !rich; }, count: N, w: RW, h: RH, dpr: 1, time: 0, ready, upload, compose, decal, profile, prop, PN,
+      A: { name: null }, B: { name: null }, since: 99, inks: [], snap: 1, mirrorOn: true, sunOn: true,
+      ink: [0.1, 0.1, 0.1], dim: 1, fade: 1, turb: 1, stag: 0.55, k: 40, jolt: 0, sun: [-.48, .62, .62], wheels: new Float32Array(27),
+      ptr: [9999, 9999, 0, 0], ptrF: 0, ptrR: 80, ptrS: 0, shock: [0, 0, 9, 0], pulses: new Float32Array(12),
       // filled in by the director every frame
-      road: { S: 0, span: [-1000, 7000], rw: 600, wide: 5200, fade: 1, tick: 700, tilt: 1, u: 1, n: 1, sec: new Float32Array(MAXS * 3), secB: new Float32Array(MAXS * 4), pad: new Float32Array(8), foot: new Float32Array(12), footA: new Float32Array(3) },
-      slabs: [], shade: { o: [0, 0, 0], n: [0, 0, 1], c: [0, 0, 0], a: 1 }
+      road: { S: 0, span: [-1000, 7000], bend: [0, 0], roll: [1, 0], rw: 600, wide: 5200, fade: 1, tick: 700, lamp: 780, vel: 0, tilt: 1, u: 1, n: 1, sec: new Float32Array(MAXS * 3), secB: new Float32Array(MAXS * 4), mat: new Float32Array(MAXS * 4), pad: new Float32Array(8) },
+      slabs: [], stand: [], pad: { o: [0, 0, 0], n: [0, 0, 1], r: 600, c: [0, 0, 0] }
     };
+    // a ring that runs outward through the road surface: x, distance, strength
+    E.pulse = (x, D, a) => { let k = 0; for (let i = 1; i < 3; i++) if (E.pulses[i * 4 + 3] * Math.exp(-E.pulses[i * 4 + 2]) < E.pulses[k * 4 + 3] * Math.exp(-E.pulses[k * 4 + 2])) k = i; E.pulses.set([x, D, 0, a], k * 4); };
     E.resize = (w, h, dpr) => { E.w = w; E.h = h; E.dpr = dpr; canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); };
     // t: {name, M, P, size} or null for dust
     E.target = t => {
@@ -423,57 +499,71 @@
     };
 
     const I4 = new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    const V3 = { cross: (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], norm: v => { const l = Math.hypot(...v) || 1; return v.map(x => x / l); } };
     E.frame = dt => {
-      E.time += dt; E.since += dt; E.shock[2] += dt; if (E.shock[2] > 1.6) E.shock[3] = 0;
-      const A = E.A, B = E.B, u = sim.u, la = A.name ? names.indexOf(A.name) : -1, lb = B.name ? names.indexOf(B.name) : -1;
+      takeOver(); paveOver();
+      E.time += dt; E.since += dt; E.shock[2] += dt; if (E.shock[2] > 1.6) E.shock[3] = 0; for (let i = 0; i < 3; i++) { E.pulses[i * 4 + 2] += dt; if (E.pulses[i * 4 + 2] > 4) E.pulses[i * 4 + 3] = 0; }
+      const A = E.A, B = E.B, u = sim.u, la = A.name ? names.indexOf(A.name) : -1, lb = B.name ? names.indexOf(B.name) : -1, R = E.road, now = E.still ? 1.3 : E.time;
       /* simulate, in up to three sub-steps so a slow frame cannot shake a form apart */
       gl.useProgram(sim.p);
       gl.uniform1i(u.tPos, 0); gl.uniform1i(u.tNrm, 1); gl.uniform1i(u.tCol, 2); gl.uniform1i(u.uW, W);
       gl.uniform1i(u.uLayerA, la); gl.uniform1i(u.uLayerB, lb); gl.uniform1i(u.uModeA, MODES[A.name] || 0); gl.uniform1i(u.uModeB, MODES[B.name] || 0);
       gl.uniformMatrix4fv(u.uMA, false, A.M || I4); gl.uniformMatrix4fv(u.uMB, false, B.M || I4); gl.uniformMatrix4fv(u.uMBp, false, B.Mp || B.M || I4);
-      gl.uniform1f(u.uPA, A.P || 0); gl.uniform1f(u.uPB, B.P || 0); gl.uniform1f(u.uSzA, A.size || 1); gl.uniform1f(u.uSzB, B.size || 1);
-      gl.uniform1f(u.uSince, E.since); gl.uniform1f(u.uStag, E.stag); gl.uniform1f(u.uTurb, E.turb); gl.uniform1f(u.uK, E.k); gl.uniform1f(u.uAmbient, E.ambient);
-      gl.uniform2f(u.uRes, E.w, E.h); gl.uniform3fv(u.uInk, E.ink); gl.uniform4fv(u.uPtr, E.ptr); gl.uniform1f(u.uPtrF, E.ptrF); gl.uniform1f(u.uPtrR, E.ptrR); gl.uniform4fv(u.uShock, E.shock); gl.uniform2fv(u.uSweep, E.sweep); gl.uniform1f(u.uSnap, E.snap);
+      gl.uniform1f(u.uPA, A.P || 0); gl.uniform1f(u.uPB, B.P || 0); gl.uniform1f(u.uSzA, A.size || 1); gl.uniform1f(u.uSzB, B.size || 1); gl.uniform1f(u.uJolt, E.jolt); gl.uniform3fv(u['uWh[0]'], E.wheels);
+      gl.uniform1f(u.uSince, E.still ? 99 : E.since); gl.uniform1f(u.uStag, E.stag); gl.uniform1f(u.uTurb, E.turb); gl.uniform1f(u.uK, E.k);
+      gl.uniform2f(u.uRes, E.w, E.h); gl.uniform3fv(u.uInk, E.ink); gl.uniform4fv(u.uPtr, E.ptr); gl.uniform1f(u.uPtrF, E.ptrF); gl.uniform1f(u.uPtrR, E.ptrR); gl.uniform4fv(u.uShock, E.shock); gl.uniform1f(u.uSnap, E.snap);
       gl.enable(gl.RASTERIZER_DISCARD);
       const steps = Math.min(3, Math.max(1, Math.ceil(dt / 0.02))), sdt = Math.min(dt, 0.06) / steps;
       for (let i = 0; i < steps; i++) {
-        const last = i === 0; // the form itself moves once per frame, on the first sub-step
-        gl.uniform1f(u.uTime, E.time); gl.uniform1f(u.uDt, sdt); gl.uniform1f(u.uFollow, last ? 0.985 : 0);
-        gl.uniformMatrix4fv(u.uMAp, false, last ? (A.Mp || A.M || I4) : (A.M || I4)); gl.uniform1f(u.uPAp, last ? (A.Pp === undefined ? A.P || 0 : A.Pp) : A.P || 0);
+        const first = i === 0; // the form itself moves once per frame, on the first sub-step
+        gl.uniform1f(u.uTime, now); gl.uniform1f(u.uDt, sdt); gl.uniform1f(u.uBack, first && !E.still ? dt : 0); gl.uniform1f(u.uFollow, first ? 0.985 : 0);
+        gl.uniformMatrix4fv(u.uMAp, false, first ? (A.Mp || A.M || I4) : (A.M || I4)); gl.uniform1f(u.uPAp, first ? (A.Pp === undefined ? A.P || 0 : A.Pp) : A.P || 0);
         gl.bindVertexArray(vao[cur]); gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, tfo[1 - cur]); gl.beginTransformFeedback(gl.POINTS); gl.drawArrays(gl.POINTS, 0, E.count); gl.endTransformFeedback(); cur = 1 - cur;
       }
-      gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null); gl.disable(gl.RASTERIZER_DISCARD);
+      gl.bindTransformFeedback(gl.TRANSFORM_FEEDBACK, null); gl.disable(gl.RASTERIZER_DISCARD); gl.disable(gl.BLEND);
 
-      gl.viewport(0, 0, canvas.width, canvas.height); gl.depthMask(true); gl.clearColor(.03, .03, .035, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST);
-      const R = E.road, prof = u => { gl.uniform1i(u.uProf, 5); gl.uniform2fv(u.uSpan, R.span); gl.uniform2f(u.uRes, E.w, E.h); };
-      if (R.fade > .003) {
-        const u = roadP.u; gl.useProgram(roadP.p); gl.bindVertexArray(empty); prof(u);
-        gl.uniform1f(u.uS, R.S); gl.uniform1f(u.uWide, R.wide); gl.uniform1f(u.uDpr, E.dpr); gl.uniform1f(u.uTime, E.time); gl.uniform1f(u.uRw, R.rw); gl.uniform1f(u.uFade, R.fade); gl.uniform1f(u.uTick, R.tick); gl.uniform1f(u.uTilt, R.tilt); gl.uniform1f(u.uU, R.u);
-        gl.uniform1i(u.uN, R.n); gl.uniform3fv(u['uSec[0]'], R.sec); gl.uniform4fv(u['uSecB[0]'], R.secB); gl.uniform4fv(u['uPad[0]'], R.pad); gl.uniform4fv(u['uFoot[0]'], R.foot); gl.uniform1fv(u['uFootA[0]'], R.footA);
-        gl.uniform1i(u.uDecal, 4); gl.uniform2f(u.uPtr, E.ptr[0] + E.w / 2, E.ptr[1] + E.h / 2); gl.drawArrays(gl.TRIANGLE_STRIP, 0, ROWS * 2);
-        if (E.A.name && E.shade.a > .01) {
-          const u = shade.u, q = E.shade; gl.useProgram(shade.p); gl.bindVertexArray(vao[cur]); gl.enable(gl.BLEND); gl.blendEquation(gl.MIN); gl.blendFunc(gl.ONE, gl.ONE);
-          gl.uniform2f(u.uRes, E.w, E.h); gl.uniform1f(u.uDpr, E.dpr); gl.uniform1f(u.uSizeK, Math.sqrt(N / E.count)); gl.uniform1f(u.uAmt, q.a); gl.uniform3fv(u.uO, q.o); gl.uniform3fv(u.uNrm, q.n); gl.uniform3fv(u.uShade, q.c); gl.drawArrays(gl.POINTS, 0, E.count);
-          gl.blendEquation(gl.FUNC_ADD); gl.disable(gl.BLEND);
-        }
-        gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-        if (sideV) { const u = sideP.u; gl.useProgram(sideP.p); gl.bindVertexArray(sideV); prof(u); gl.uniform1f(u.uS, R.S); gl.uniform1f(u.uDpr, E.dpr); gl.uniform1f(u.uTime, E.time); gl.uniform1f(u.uFade, R.fade * R.tilt); gl.uniform1f(u.uTilt, R.tilt); gl.drawArrays(gl.POINTS, 0, sideN); }
-        if (E.slabs.length) { const u = slabP.u; gl.useProgram(slabP.p); gl.bindVertexArray(empty); gl.uniform2f(u.uRes, E.w, E.h); gl.uniform1f(u.uFade, R.fade);
-          for (const b of E.slabs) { gl.uniformMatrix4fv(u.uM, false, b.M); gl.uniform4fv(u.uR, b.r); gl.uniform1f(u.uT, b.t); gl.uniform3fv(u.uTop, b.top); gl.uniform3fv(u.uSide, b.side); gl.uniform3fv(u.uLine, b.line); for (const f of [2, 3, 4, 1, 0]) { gl.uniform1i(u.uFace, f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } } }
+      const sizeK = Math.sqrt(N / E.count), pd = E.pad, L = V3.norm(E.sun), LX = V3.norm(V3.cross([0, 1, 0], L)), LY = V3.cross(L, LX), onRoad = R.fade > .003, solid = !!A.name && A.name !== 'wall' && A.name !== 'sun';
+      const sunOn = E.sunOn && solid && onRoad, mir = E.mirrorOn && onRoad && R.tilt > .03;
+      const light = (u, on) => { gl.uniform1i(u.uSh, 6); gl.uniform3fv(u.uL, L); gl.uniform3fv(u.uLC, pd.o); gl.uniform3fv(u.uLX, LX); gl.uniform3fv(u.uLY, LY); gl.uniform1f(u.uLR, pd.r); gl.uniform1f(u.uShOn, on ? 1 : 0); gl.uniform3fv(u.uBounce, pd.c); };
+      const prof = u => { gl.uniform1i(u.uProf, 5); gl.uniform2fv(u.uSpan, R.span); gl.uniform2fv(u.uBend, R.bend); gl.uniform2fv(u.uRoll, R.roll); gl.uniform2f(u.uRes, E.w, E.h); };
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
+      /* 1 · what the sun can see */
+      if (sunOn) {
+        gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fS); gl.viewport(0, 0, SHN, SHN); gl.clear(gl.DEPTH_BUFFER_BIT);
+        gl.useProgram(sunP.p); light(sunP.u, false); gl.uniform1f(sunP.u.uSizeK, sizeK); gl.uniform1f(sunP.u.uShN, SHN); gl.bindVertexArray(vao[cur]); gl.drawArrays(gl.POINTS, 0, E.count);
+        gl.useProgram(sunQ.p); light(sunQ.u, false); gl.bindVertexArray(empty); for (const b of E.slabs) { gl.uniformMatrix4fv(sunQ.u.uM, false, b.M); gl.uniform4fv(sunQ.u.uR, b.r); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
+        gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, tS); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, tS);
       }
-
-      gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      if (E.fade > 0.003) {
-        const u = draw.u; gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.useProgram(draw.p); gl.bindVertexArray(vao[cur]);
-        gl.uniform2f(u.uRes, E.w, E.h); gl.uniform1f(u.uDpr, E.dpr); gl.uniform1f(u.uDim, E.dim); gl.uniform1f(u.uFade, E.fade); gl.uniform1f(u.uSizeK, Math.sqrt(N / E.count)); gl.uniform1f(u.uLight, E.light); gl.uniform1f(u.uTime, E.time); gl.uniform1i(u.tGlyph, 3);
-        gl.drawArrays(gl.POINTS, 0, E.count); gl.disable(gl.DEPTH_TEST);
+      const stand = m => { const u = sideP.u; gl.useProgram(sideP.p); prof(u); light(u, false); gl.uniform1f(u.uDpr, E.dpr * (m ? .5 : 1)); gl.uniform1f(u.uFade, R.fade * R.tilt); gl.uniform1f(u.uMirror, m);
+        for (const b of E.stand) { const q = props[b.name], g = q && (q[Math.min(2, b.lod + m)] || q[0]); if (!g) continue; const n = g.n; gl.uniform4fv(u.uAt, b.at); gl.uniform4fv(u.uTurn, b.turn); gl.uniform1f(u.uSize, g.d * b.at[3] * 1.6); gl.uniform1f(u.uNear, b.name === 'gate' ? (R.near || 0) : -400); gl.bindVertexArray(g.v); gl.drawArrays(gl.POINTS, 0, n); } };
+      const slabs = m => { const u = slabP.u; gl.useProgram(slabP.p); gl.bindVertexArray(empty); gl.uniform2f(u.uRes, E.w, E.h); gl.uniform1f(u.uFade, R.fade); gl.uniform1f(u.uMirror, m); gl.uniform3fv(u.uO, pd.o); gl.uniform3fv(u.uN, pd.n); gl.uniform3fv(u.uL, L);
+        for (const b of E.slabs) { gl.uniformMatrix4fv(u.uM, false, b.M); gl.uniform4fv(u.uR, b.r); gl.uniform1f(u.uT, b.t); gl.uniform3fv(u.uTop, b.top); gl.uniform3fv(u.uSide, b.side); gl.uniform3fv(u.uLine, b.line); for (const f of [2, 3, 4, 1, 0]) { gl.uniform1i(u.uFace, f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } } };
+      const field = m => { const u = draw.u; gl.useProgram(draw.p); gl.bindVertexArray(vao[cur]); light(u, sunOn && !m); gl.uniform2f(u.uRes, E.w, E.h); gl.uniform1f(u.uDpr, E.dpr * (m ? .5 : 1)); gl.uniform1f(u.uDim, E.dim); gl.uniform1f(u.uFade, E.fade); gl.uniform1f(u.uMirror, m); gl.uniform3fv(u.uO, pd.o); gl.uniform3fv(u.uN, pd.n);
+        const n = m ? E.count >> 1 : E.count; gl.uniform1f(u.uSizeK, Math.sqrt(N / n)); gl.drawArrays(gl.POINTS, 0, n); };
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      /* 2 · the mirror image in the polished parts of the road */
+      if (mir) {
+        mirror(Math.max(2, canvas.width >> 1), Math.max(2, canvas.height >> 1)); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fR); gl.viewport(0, 0, rw, rh); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.BLEND);
+        stand(1); slabs(1); if (solid) field(1);
+        gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, tR);
       }
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.clearColor(.022, .022, .028, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      if (onRoad) { /* 3 · the runway and what stands on it */
+        const u = roadP.u; gl.useProgram(roadP.p); gl.bindVertexArray(mesh); prof(u); light(u, sunOn);
+        gl.uniform1i(u.uNoise, 3); gl.uniform1i(u.uDecal, 4); gl.uniform1i(u.uRef, 7); gl.uniform1i(u.uLeaf, 8); gl.uniform1i(u.uSoft, 9); gl.uniform1f(u.uRefOn, mir ? 1 : 0);
+        gl.uniform1f(u.uS, R.S); gl.uniform1f(u.uWide, R.wide); gl.uniform1f(u.uDpr, E.dpr); gl.uniform1f(u.uTime, now); gl.uniform1f(u.uRw, R.rw); gl.uniform1f(u.uFade, R.fade); gl.uniform1f(u.uTick, R.tick); gl.uniform1f(u.uTilt, R.tilt); gl.uniform1f(u.uU, R.u); gl.uniform1f(u.uLamp, R.lamp); gl.uniform1f(u.uVel, R.vel); gl.uniform2fv(u.uRl, R.roll);
+        gl.uniform1i(u.uN, R.n); gl.uniform3fv(u['uSec[0]'], R.sec); gl.uniform4fv(u['uSecB[0]'], R.secB); gl.uniform4fv(u['uMatr[0]'], R.mat); gl.uniform4fv(u['uPad[0]'], R.pad); gl.uniform4fv(u['uPulse[0]'], E.pulses);
+        gl.uniform2f(u.uPtr, E.ptr[0] + E.w / 2, E.ptr[1] + E.h / 2); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.5, 260); gl.drawElements(gl.TRIANGLES, mesh.n, gl.UNSIGNED_INT, 0); gl.disable(gl.POLYGON_OFFSET_FILL);
+        gl.enable(gl.BLEND); if (R.tilt > .02) stand(0); slabs(0);
+      }
+      gl.enable(gl.BLEND);
+      if (E.fade > 0.003) field(0); /* 4 · the field */
       if (E.inks.length) {
-        const u = ink.u; gl.enable(gl.DEPTH_TEST); gl.depthMask(false); gl.useProgram(ink.p); gl.uniform2f(u.uRes, E.w, E.h); gl.uniform1f(u.uDpr, E.dpr); gl.uniform1f(u.uTime, E.time); gl.uniform2f(u.uPtr, E.ptr[0], E.ptr[1]); gl.uniform1f(u.uPtrS, E.ptrS);
+        const u = ink.u; gl.depthMask(false); gl.useProgram(ink.p); gl.uniform2f(u.uRes, E.w, E.h); gl.uniform1f(u.uDpr, E.dpr); gl.uniform1f(u.uTime, E.time); gl.uniform2f(u.uPtr, E.ptr[0], E.ptr[1]); gl.uniform1f(u.uPtrS, E.ptrS);
         for (const k of E.inks) { k.stop ? gl.enable(gl.DEPTH_TEST) : gl.disable(gl.DEPTH_TEST); gl.bindVertexArray(k.g.v); gl.uniformMatrix4fv(u.uMat, false, k.M); gl.uniform1f(u.uIn, k.in); gl.uniform1f(u.uOut, k.out); gl.uniform1f(u.uStep, k.step); gl.uniform1f(u.uAlpha, k.alpha); gl.uniform1f(u.uTiltK, k.tilt); gl.uniform1f(u.uThick, k.thick); gl.uniform3fv(u.uSideC, k.side); gl.uniform1i(u.uLayers, k.layers); gl.drawArraysInstanced(gl.POINTS, 0, k.g.n, k.layers); }
-        gl.depthMask(true); gl.disable(gl.DEPTH_TEST);
+        gl.depthMask(true);
       }
-      gl.bindVertexArray(null); E.snap = 0;
+      gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(null); E.snap = 0;
     };
     return E;
   }
