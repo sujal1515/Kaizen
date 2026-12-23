@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KaiŹen. Design and engineering, improved daily</title>
+<meta name="description" content="KaiŹen designs and builds brands, websites and products, then keeps improving them. Every image on this site is one particle field, rearranged.">
+<meta name="theme-color" content="#cbcbca">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23141414'/%3E%3Cpath d='M9 13h14v2.6L13.4 25H23v2.6H8.6V25l9.6-9.4H9z' fill='%23fff'/%3E%3Cpath d='M15 10l3.6-6h3.8L17.6 10z' fill='%23E8391D'/%3E%3C/svg%3E">
+<link rel="preload" href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<a class="skip" href="#method">Skip to content</a>
+<canvas id="field" aria-hidden="true"></canvas>
+<svg id="lines" aria-hidden="true"><path/><path/><path/><path/><circle r="3"/></svg>
+<div id="cursor" aria-hidden="true"><i></i></div>
+
+<!-- fixed frame -->
+<header id="nav">
+  <a class="logo" href="#top" aria-label="KaiŹen, back to the top">KaiŹen</a>
+  <nav aria-label="Main"><a href="#method">Method</a><a href="#services">Services</a><a href="#principles">Principles</a><a href="#questions">Questions</a><a href="#start">Let’s talk <s>↗</s></a></nav>
+  <button id="sound" type="button" aria-pressed="false" aria-label="Sound"><i></i><i></i><i></i><i></i></button>
+  <button id="burger" type="button" aria-expanded="false" aria-controls="sheet">Menu</button>
+</header>
+<div id="sheet" hidden><nav aria-label="Mobile"><a href="#method">Method</a><a href="#services">Services</a><a href="#principles">Principles</a><a href="#questions">Questions</a><a href="#start">Let’s talk</a></nav></div>
+<nav id="index" aria-label="Sections"></nav>
+<p id="call" aria-hidden="true"><b></b><span></span></p>
+<div id="dock">
+  <div class="steer"><button type="button" id="prev" aria-label="Previous section">↑</button><button type="button" id="next" aria-label="Next section">↓</button><p id="where"><b>KaiŹen</b><span>Day 0 of 365</span></p></div>
+  <a class="btn solid" href="#start"><span>Start a project <s>↗</s></span></a>
+</div>
+<p id="load" role="status">Arranging particles</p>
+
+<!-- every section below is a slab on the runway. Without WebGL it is an ordinary page. -->
+<main id="stage">
+  <section class="stop poster" id="top">
+    <h1 data-ink="hero"><span class="q">Your website was<br>finished the day<br>it launched.</span><br>Ours never are.</h1>
+    <div class="hero-copy">
+      <p>Most sites are at their best on launch day, then slowly get worse.</p>
+      <p><strong>Ours start small and get better every week.</strong> KaiŹen designs and builds brands, websites and products, and stays to improve them.</p>
+      <p class="hint"><i></i>Scroll to take off</p>
+    </div>
+    <dl class="stats">
+      <div><dt>1%</dt><dd>Better every day</dd></div>
+      <div><dt>365</dt><dd>Days in a row</dd></div>
+      <div><dt>37.8×</dt><dd>Where that lands</dd></div>
+    </dl>
+  </section>
+
+  <section class="stop" id="method">
+    <h2 data-ink="in">Big redesigns feel like progress.</h2>
+    <p class="lead">They ship late, reset what was working and start ageing the next morning.</p>
+    <p class="lead"><b>Kaizen is the opposite habit.</b> Change one small thing, see what it does, keep what helps. It looks like nothing, until you do the sum.</p>
+    <p class="def"><b lang="ja">改善</b> <span><b>kaizen</b>, noun. Change for the better, made in steps small enough that you actually take them.</span></p>
+  </section>
+
+  <section class="stop" id="curve">
+    <h2 data-ink="in">One percent a day,<br><span class="q">for a year.</span></h2>
+    <p class="count"><b data-times>37.78×</b><span data-day>Day 365 of 365</span></p>
+    <div class="bar" aria-hidden="true"></div>
+    <p>Multiply by 1.01, three hundred and sixty-five times. The first months look flat. Most people stop there.</p>
+    <p class="small">Each column is a day, one percent taller than the one before. The faint line at the front is one percent worse.</p>
+  </section>
+
+  <section class="stop" id="services">
+    <h2 data-ink="in">Five things we make,<br><span class="q">and keep making better.</span></h2>
+    <ul class="rows" id="rows">
+          <li><button type="button" data-shape="enso"><span>Brand identity</span><i>One stroke people remember</i></button><p>Name, mark, type, colour and the rules that hold them together. Drawn once, then refined in use.</p></li>
+          <li><button type="button" data-shape="crane"><span>Websites</span><i>Flat sheet, precise folds</i></button><p>Designed and engineered by the same hands, so what you approve is what ships.</p></li>
+          <li><button type="button" data-shape="temari"><span>Digital products</span><i>Many threads, one object</i></button><p>Interfaces, design systems and front-end code that stay coherent as features pile up.</p></li>
+          <li><button type="button" data-shape="koi"><span>Motion and 3D</span><i>Alive, never restless</i></button><p>Real-time graphics like the ones on this page, built to run in an ordinary browser.</p></li>
+          <li><button type="button" data-shape="bonsai"><span>Ongoing care</span><i>Shaped a little every week</i></button><p>Measuring, pruning and releasing after launch. This is where most of the value is.</p></li>
+        </ul>
+  </section>
+
+  <section class="stop" id="torii">
+    <p class="kicker">Three principles</p>
+    <h2 data-ink="in">Arrive</h2>
+    <p class="lead">The first second decides whether there is a second one. We design the gate before the garden: what loads, what it says, where the eye goes.</p>
+    <ul class="chips"><li>First load</li><li>First sentence</li><li>First click</li></ul>
+  </section>
+
+  <section class="stop inky" id="wave">
+    <p class="kicker">Three principles</p>
+    <h2 data-ink="in">Build momentum</h2>
+    <p class="lead">A release every week beats a launch every year. Small waves are easy to steer, and they add up to the same ocean.</p>
+    <ul class="chips"><li>Weekly releases</li><li>Small batches</li><li>No big bang</li></ul>
+  </section>
+
+  <section class="stop" id="fuji">
+    <p class="kicker">Three principles</p>
+    <h2 data-ink="in">Take the long view</h2>
+    <p class="lead">Hokusai drew one mountain thirty-six ways, then added ten more. A good product deserves that kind of attention.</p>
+    <ul class="chips"><li>Year two</li><li>Year five</li><li>Still sharp</li></ul>
+  </section>
+
+  <section class="stop" id="promise">
+    <h2 data-ink="in"><span class="q">We don’t hand over a finished site and disappear.</span></h2>
+    <p class="lead">We ship the first version early, watch how people really use it, and make it <b>a little better every week.</b></p>
+    <div class="marquee" aria-label="Words we work by: gemba, muda, hansei, kanban, poka-yoke, mura"><div aria-hidden="true">
+        <span><b>Gemba</b> go and see</span><span><b>Muda</b> remove waste</span><span><b>Hansei</b> reflect honestly</span><span><b>Kanban</b> one thing at a time</span><span><b>Poka-yoke</b> make mistakes hard</span><span><b>Mura</b> even out the pace</span></div></div>
+  </section>
+
+  <section class="stop inky" id="steps">
+    <h2 data-ink="in">Three steps, two eyes.</h2>
+    <p>A daruma is sold without eyes. You paint the first when you set a goal, and the second when you reach it.</p>
+    <ol class="rows" id="stepRows">
+      <li class="on"><h3><i>1</i>Name the goal, paint the first eye</h3><p>We go through your site and product the way a first-time visitor would, agree on the one number that matters, and write it down.</p></li>
+      <li><h3><i>2</i>Ship something small, then again</h3><p>A first version goes live early. Every week after that brings one improvement, measured against the number from step one.</p></li>
+      <li><h3><i>3</i>Reach it, paint the second</h3><p>When the number is met, the daruma gets its other eye. Then most people pick a new goal.</p></li>
+    </ol>
+  </section>
+
+  <section class="stop" id="questions">
+    <h2 data-ink="in">Worth asking before you start.</h2>
+    <div class="tabs" role="tablist" aria-label="Question topics"><button role="tab" id="t0" aria-controls="p0" aria-selected="true">General</button><span>/</span><button role="tab" id="t1" aria-controls="p1" aria-selected="false" tabindex="-1">Process</button><span>/</span><button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">This website</button></div>
+        <div class="panel" role="tabpanel" id="p0" aria-labelledby="t0">
+          <details open><summary>What does KaiŹen do?</summary><p>We design and build brands, websites and digital products, then keep improving them after launch. Design and engineering happen in the same place.</p></details>
+          <details><summary>Where does the name come from?</summary><p>Kaizen, <span lang="ja">改善</span>, is Japanese for change for the better. In practice it means steady, small improvements made by the people doing the work.</p></details>
+          <details><summary>Do we need a complete redesign?</summary><p>Often not. If something already works, we keep it and improve what is around it. A rebuild is the answer only when the foundation is the problem.</p></details>
+        </div>
+        <div class="panel" role="tabpanel" id="p1" aria-labelledby="t1" hidden>
+          <details open><summary>How does a project start?</summary><p>With a conversation about one goal. If we can’t name a number that would tell us it worked, we keep talking until we can.</p></details>
+          <details><summary>What happens every week?</summary><p>One improvement goes live, you see it in a browser, and we look at what it changed before choosing the next.</p></details>
+          <details><summary>What if an improvement makes things worse?</summary><p>We take it out. Small steps are cheap to undo, which is most of the reason for taking them.</p></details>
+        </div>
+        <div class="panel" role="tabpanel" id="p2" aria-labelledby="t2" hidden>
+          <details open><summary>Is everything here really particles?</summary><p>Every picture is, and every headline is set in them before it settles. One field of <b data-count></b> particles takes each form in turn. There are no images or video files on this site.</p></details>
+          <details><summary>Does it work without the motion?</summary><p>Yes. If your device asks for reduced motion, the runway stops moving and each section simply appears. Without WebGL you get the same words as plain text.</p></details>
+          <details><summary>Will it slow my computer down?</summary><p>It watches its own frame rate and uses fewer particles when a device needs that.</p></details>
+        </div>
+  </section>
+
+  <section class="screen" id="start">
+    <h2 class="wall-line">So let’s begin with one percent.</h2>
+    <div class="final-cta" id="finalCta">
+      <p class="big" data-ink="cta">What’s the first thing<br>you would improve?</p>
+      <a class="btn solid big-btn" data-mail href="#"><span>Start a project <s>↗</s></span></a>
+      <p class="final-note"><b>One conversation.</b> Tell us what bothers you about your site. We’ll tell you what we would change first, and why.</p>
+    </div>
+  </section>
+
+  <footer class="stop inky" id="footer">
+    <div><h3>Explore</h3><a href="#top">Back to the top</a><a href="#method">Method</a><a href="#services">Services</a><a href="#principles">Principles</a><a href="#questions">Questions</a></div>
+    <div><h3>Contact</h3><a data-mail data-mail-text href="#"></a><h3>Your time</h3><p id="clock"></p></div>
+    <div><h3>Philosophy</h3><p>Nothing here is thrown away. The particles that drew the bowl also drew the wave, the mountain and the name behind this slab. You keep what you have and arrange it better.</p><p class="small"><span id="visits">0</span> forms made this visit, 0 particles added</p></div>
+  </footer>
+</main>
+<div id="track" aria-hidden="true"></div>
+
+<script src="js/lenis.min.js" defer></script>
+<script src="js/shapes.js" defer></script>
+<script src="js/engine.js" defer></script>
+<script src="js/app.js" defer></script>
+</body>
+</html>
