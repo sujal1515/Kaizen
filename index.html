@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>KaiŹen. Design and engineering, improved daily</title>
-<meta name="description" content="KaiŹen designs and builds brands, websites and products, then keeps improving them. A short film you scroll through, in which every picture is made of one kind of particle.">
+<meta name="description" content="KaiŹen designs and builds brands, websites and products, then keeps improving them. One long runway you scroll down, in which every picture is made of one kind of particle.">
 <meta name="theme-color" content="#0b0b0c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23141414'/%3E%3Cpath d='M9 13h14v2.6L13.4 25H23v2.6H8.6V25l9.6-9.4H9z' fill='%23fff'/%3E%3Cpath d='M15 10l3.6-6h3.8L17.6 10z' fill='%23E8391D'/%3E%3C/svg%3E">
 <link rel="preload" href="assets/fonts/schibsted-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -13,7 +13,7 @@
 <body>
 <a class="skip" href="#method">Skip to content</a>
 <canvas id="field" aria-hidden="true"></canvas>
-<svg id="lines" aria-hidden="true"><path/><path/><path/><path/><circle r="3"/></svg>
+<svg id="lines" aria-hidden="true"><path/><path/><path/><path/><circle r="3"/><circle r="2.6"/><circle r="2.6"/><circle r="2.6"/></svg>
 <div id="cursor" aria-hidden="true"><i></i></div>
 
 <!-- fixed frame -->
@@ -27,102 +27,120 @@
 <nav id="index" aria-label="Sections"></nav>
 <p id="call" aria-hidden="true"><b></b><span></span></p>
 <div id="dock">
-  <div class="steer"><button type="button" id="prev" aria-label="Previous scene">↑</button><button type="button" id="next" aria-label="Next scene">↓</button><p id="where"><b>KaiŹen</b><span>Day 0 of 365</span></p><button type="button" class="play" data-play="Play" aria-pressed="false"><span>Play</span></button></div>
+  <div class="steer"><button type="button" id="prev" aria-label="Previous section">↑</button><button type="button" id="next" aria-label="Next section">↓</button><p id="where"><b>KaiŹen</b><span>Day 0 of 365</span></p><button type="button" class="play" data-play="Play" aria-pressed="false"><span>Play</span></button></div>
   <a class="btn solid" href="#start"><span>Start a project <s>↗</s></span></a>
 </div>
 <p id="load" role="status">Arranging particles</p>
-<div id="shade" aria-hidden="true"></div>
-<div id="bars" aria-hidden="true"><i></i><i></i></div>
-<p id="sub" aria-hidden="true"><small></small><span></span></p>
 
-<!-- every section below is a slab on the runway. Without WebGL it is an ordinary page. -->
+<!-- everything below lies on the runway, in this order. Without WebGL it is an ordinary page. -->
 <main id="stage">
-  <section class="stop poster" id="top">
-    <h1 data-ink="hero"><span class="q">Your website was<br>finished the day<br>it launched.</span><br>Ours never are.</h1>
-    <div class="hero-copy">
+  <section class="stop" id="top">
+    <h1 class="it hero" data-ink="hero"><span class="q">Your website was<br>finished the day<br>it launched.</span><br>Ours never are.</h1>
+    <div class="it hero-copy">
       <p><strong>This is a story about one percent.</strong> It takes 365 days, or a few minutes of scrolling.</p>
       <p>KaiŹen designs and builds brands, websites and products, and stays to improve them.</p>
-      <p class="hero-go"><button type="button" class="btn" data-play="Play the film" aria-pressed="false"><span>Play the film</span></button><span class="hint"><i></i>or scroll</span></p>
+      <p class="hero-go"><button type="button" class="btn" data-play="Ride the runway" aria-pressed="false"><span>Ride the runway</span></button><span class="hint"><i></i>or scroll</span></p>
     </div>
-    <p class="tale"><span>There was once a perfect circle.</span> <span>It was finished. It was admired. Nobody touched it again.</span> <span>Then, one night, a small piece came loose.</span></p>
+    <div class="row"><p class="it say" data-c="A">There was once a perfect circle.</p><p class="it say" data-c="B">It was finished. It was admired. Nobody touched it again.</p><p class="it say" data-c="C">Then, one night, a small piece came loose.</p></div>
   </section>
 
   <section class="stop" id="method">
-    <p class="tale"><span data-way>It was one percent of the whole. It started walking.</span> <span>It met a sheet of paper that wanted to fly.</span> <span>Nobody knew how. So they made one fold, and then the next.</span></p>
-    <h2 data-ink="in">Big redesigns feel like progress.</h2>
-    <p class="lead">They ship late, reset what was working and start ageing the next morning.</p>
-    <p class="lead"><b>Kaizen is the opposite habit.</b> Change one small thing, see what it does, keep what helps. It looks like nothing, until you do the sum.</p>
-    <p class="def"><b lang="ja">改善</b> <span><b>kaizen</b>, noun. Change for the better, made in steps small enough that you actually take them.</span></p>
+    <h2 class="it name" data-ink>Method</h2>
+    <p class="it say way">It was one percent of the whole. It started walking.</p>
+    <div class="row"><div class="it plate" data-c="L">
+      <h3>Big redesigns feel like progress.</h3>
+      <p class="lead">They ship late, reset what was working and start ageing the next morning.</p>
+      <p class="lead"><b>Kaizen is the opposite habit.</b> Change one small thing, see what it does, keep what helps. It looks like nothing, until you do the sum.</p>
+    </div></div>
+    <div class="row"><p class="it say" data-c="A">It met a sheet of paper that wanted to fly.</p><p class="it say" data-c="B">Nobody knew how. So they made one fold, and then the next.</p>
+    <p class="it note" data-c="C"><b lang="ja" class="kanji">改善</b><b>kaizen</b>, noun. Change for the better, made in steps small enough that you actually take them.</p></div>
   </section>
 
   <section class="stop" id="curve">
-    <p class="tale"><span data-way>Weeks went by. Nothing seemed to happen.</span> <span>It kept a fan, and opened it a little every day.</span> <span>And quietly, the days began to add up.</span></p>
-    <h2 data-ink="in">One percent a day,<br><span class="q">for a year.</span></h2>
-    <p class="count"><b data-times>37.78×</b><span data-day>Day 365 of 365</span></p>
-    <div class="bar" aria-hidden="true"></div>
-    <p>Multiply by 1.01, three hundred and sixty-five times. The first months look flat. Most people stop there.</p>
-    <p class="small">The fan opens by the same sum. For months you can hardly see it move. Half of it opens in the last ten weeks.</p>
+    <h2 class="it name" data-ink>The sum</h2>
+    <p class="it say way">Weeks went by. Nothing seemed to happen.</p>
+    <div class="row"><div class="it plate" data-c="R">
+      <h3>One percent a day,<br><span class="q">for a year.</span></h3>
+      <p class="count"><b data-times>37.78×</b><span data-day>Day 365 of 365</span></p>
+      <div class="bar" aria-hidden="true"></div>
+      <p>Multiply by 1.01, three hundred and sixty-five times. The first months look flat. Most people stop there.</p>
+    </div></div>
+    <div class="row"><p class="it say" data-c="A">It kept a fan, and opened it a little every day.</p><p class="it say" data-c="B">And quietly, the days began to add up.</p><p class="it note" data-c="C">The fan opens by the same sum. For months you can hardly see it move. Half of it opens in the last ten weeks.</p></div>
   </section>
 
   <section class="stop" id="services">
-    <p class="tale"><span data-way>By summer, it had found teachers.</span> <span>The cloud gave it a mark of its own.</span> <span>The sunrise taught it to be on time.</span> <span>The mountain taught it to stand.</span> <span>The cranes taught it to move.</span> <span>The pine taught it to grow, a little every season.</span></p>
-    <h2 data-ink="in">Five things we make,<br><span class="q">and keep making better.</span></h2>
-    <ul class="rows" id="rows">
-          <li><button type="button" data-shape="kumo"><span>Brand identity</span><i>A mark in one stroke</i></button><p>Name, mark, type, colour and the rules that hold them together. Drawn once, then refined in use.</p></li>
-          <li><button type="button" data-shape="asahi"><span>Websites</span><i>Bright from the first second</i></button><p>Designed and engineered by the same hands, so what you approve is what ships.</p></li>
-          <li><button type="button" data-shape="fuji"><span>Digital products</span><i>Many layers, one view</i></button><p>Interfaces, design systems and front-end code that stay coherent as features pile up.</p></li>
-          <li><button type="button" data-shape="tobi"><span>Motion and 3D</span><i>Alive, never restless</i></button><p>Real-time graphics like the ones on this page, built to run in an ordinary browser.</p></li>
-          <li><button type="button" data-shape="matsu"><span>Ongoing care</span><i>Shaped a little every season</i></button><p>Measuring, pruning and releasing after launch. This is where most of the value is.</p></li>
-        </ul>
+    <h2 class="it name" data-ink>Services</h2>
+    <p class="it say way">By summer, it had found teachers.</p>
+    <div class="row"><div class="it plate" data-c="L" data-shape="kumo"><p class="serif">The cloud gave it a mark of its own.</p><h3>Brand identity</h3><p class="lead">Name, mark, type, colour and the rules that hold them together. Drawn once, then refined in use.</p></div></div>
+    <div class="row"><div class="it plate" data-c="R" data-shape="asahi"><p class="serif">The sunrise taught it to be on time.</p><h3>Websites</h3><p class="lead">Designed and engineered by the same hands, so what you approve is what ships.</p></div></div>
+    <div class="row"><div class="it plate" data-c="L" data-shape="fuji"><p class="serif">The mountain taught it to stand.</p><h3>Digital products</h3><p class="lead">Interfaces, design systems and front-end code that stay coherent as features pile up.</p></div></div>
+    <div class="row"><div class="it plate" data-c="R" data-shape="tobi"><p class="serif">The cranes taught it to move.</p><h3>Motion and 3D</h3><p class="lead">Real-time graphics like the ones on this page, built to run in an ordinary browser.</p></div></div>
+    <div class="row"><div class="it plate" data-c="L" data-shape="matsu"><p class="serif">The pine taught it to grow, a little every season.</p><h3>Ongoing care</h3><p class="lead">Measuring, pruning and releasing after launch. This is where most of the value is.</p></div></div>
   </section>
 
   <section class="stop" id="arrive">
-    <p class="tale"><span data-way>The next teacher did not say much.</span> <span>“Arrive,” said the gate.</span> <span>“Once. All the way.”</span></p>
-    <p class="kicker">First principle</p>
-    <h2 data-ink="in">Arrive</h2>
-    <p class="lead">A torii marks the moment you arrive. One step, and you are somewhere else. A first visit works the same way: what loads, what it says, where the eye goes.</p>
-    <ul class="chips"><li>First load</li><li>First sentence</li><li>First click</li></ul>
+    <h2 class="it name" data-ink>Arrive</h2>
+    <p class="it say way">The next teacher did not say much.</p>
+    <div class="row"><div class="it plate" data-c="L">
+      <p class="serif">First principle</p>
+      <h3>The first step decides.</h3>
+      <p class="lead">A torii marks the moment you arrive. One step, and you are somewhere else. A first visit works the same way: what loads, what it says, where the eye goes.</p>
+      <ul class="chips"><li>First load</li><li>First sentence</li><li>First click</li></ul>
+    </div></div>
+    <div class="row"><p class="it say" data-c="A">“Arrive,” said the gate.</p><p class="it say" data-c="B">“Once. All the way.”</p></div>
   </section>
 
-  <section class="stop inky" id="momentum">
-    <p class="tale"><span data-way>After that, it did not walk.</span> <span>The wind took it, a little faster every week.</span> <span>Never in a hurry. Never standing still.</span></p>
-    <p class="kicker">Second principle</p>
-    <h2 data-ink="in">Build momentum</h2>
-    <p class="lead">A release every week beats a launch every year. A cloud never jumps. It moves a little all the time, and by evening it has crossed the sky.</p>
-    <ul class="chips"><li>Weekly releases</li><li>Small batches</li><li>No big bang</li></ul>
+  <section class="stop" id="momentum">
+    <h2 class="it name" data-ink>Momentum</h2>
+    <p class="it say way">After that, it did not walk.</p>
+    <div class="row"><div class="it plate inky" data-c="R">
+      <p class="serif">Second principle</p>
+      <h3>A release every week beats a launch every year.</h3>
+      <p class="lead">A cloud never jumps. It moves a little all the time, and by evening it has crossed the sky.</p>
+      <ul class="chips"><li>Weekly releases</li><li>Small batches</li><li>No big bang</li></ul>
+    </div></div>
+    <div class="row"><p class="it say" data-c="B">The wind took it, a little faster every week.</p><p class="it say" data-c="C">Never in a hurry. Never standing still.</p></div>
   </section>
 
   <section class="stop" id="longview">
-    <p class="tale"><span data-way>Then the weather turned.</span> <span>The ground shook. Every floor moved.</span> <span>And nothing fell.</span></p>
-    <p class="kicker">Third principle</p>
-    <h2 data-ink="in">Take the long view</h2>
-    <p class="lead">A pagoda’s storeys are stacked, not bolted, so each one can move when the ground does. Build a product that way and it can stand for a very long time.</p>
-    <ul class="chips"><li>Year two</li><li>Year five</li><li>Still sharp</li></ul>
+    <h2 class="it name" data-ink>Long view</h2>
+    <p class="it say way">Then the weather turned.</p>
+    <div class="row"><div class="it plate" data-c="L">
+      <p class="serif">Third principle</p>
+      <h3>Build it to move, and it will stand.</h3>
+      <p class="lead">A pagoda’s storeys are stacked, not bolted, so each one can move when the ground does. Build a product that way and it can stand for a very long time.</p>
+      <ul class="chips"><li>Year two</li><li>Year five</li><li>Still sharp</li></ul>
+    </div></div>
+    <div class="row"><p class="it say" data-c="A">The ground shook. Every floor moved.</p><p class="it say" data-c="B">And nothing fell.</p></div>
   </section>
 
   <section class="stop" id="promise">
-    <p class="tale"><span data-way>It could have gone on alone.</span> <span>It tied itself to someone instead.</span> <span>That made it slower for a day, and stronger for good.</span></p>
-    <h2 data-ink="in"><span class="q">We don’t hand over a finished site and disappear.</span></h2>
-    <p class="lead">We ship the first version early, watch how people really use it, and make it <b>a little better every week.</b></p>
-    <div class="marquee" aria-label="Words we work by: gemba, muda, hansei, kanban, poka-yoke, mura"><div aria-hidden="true">
-        <span><b>Gemba</b> go and see</span><span><b>Muda</b> remove waste</span><span><b>Hansei</b> reflect honestly</span><span><b>Kanban</b> one thing at a time</span><span><b>Poka-yoke</b> make mistakes hard</span><span><b>Mura</b> even out the pace</span></div></div>
+    <h2 class="it name" data-ink>Promise</h2>
+    <p class="it say way">It could have gone on alone.</p>
+    <div class="row"><div class="it plate inky" data-c="R">
+      <h3>We don’t hand over a finished site and disappear.</h3>
+      <p class="lead">We ship the first version early, watch how people really use it, and make it <b>a little better every week.</b></p>
+      <p class="serif">It tied itself to someone instead. That made it slower for a day, and stronger for good.</p>
+    </div></div>
+    <div class="row"><p class="it note" data-c="A"><b>Gemba</b>Go and see.</p><p class="it note" data-c="B"><b>Muda</b>Remove waste.</p><p class="it note" data-c="C"><b>Hansei</b>Reflect honestly.</p></div>
+    <div class="row"><p class="it note" data-c="A"><b>Kanban</b>One thing at a time.</p><p class="it note" data-c="B"><b>Poka-yoke</b>Make mistakes hard.</p><p class="it note" data-c="C"><b>Mura</b>Even out the pace.</p></div>
   </section>
 
-  <section class="stop inky" id="steps">
-    <p class="tale"><span data-way>Winter came. The branch looked bare.</span> <span>There was one bud. Then there were two.</span> <span>So it stayed, and worked, and they opened.</span></p>
-    <h2 data-ink="in">Bud, half open, in flower.</h2>
-    <p>A plum tree flowers at the end of winter, one blossom at a time. A good project opens the same way.</p>
-    <ol class="rows" id="stepRows">
-      <li class="on"><h3><i>1</i>Name the goal, set the bud</h3><p>We go through your site and product the way a first-time visitor would, agree on the one number that matters, and write it down.</p></li>
-      <li><h3><i>2</i>Ship something small, watch it open</h3><p>A first version goes live early. Every week after that brings one improvement, measured against the number from step one.</p></li>
-      <li><h3><i>3</i>Reach it, in full flower</h3><p>When the number is met, the branch is in flower. Then most people pick the next one.</p></li>
-    </ol>
+  <section class="stop" id="steps">
+    <h2 class="it name" data-ink>Steps</h2>
+    <p class="it say way">Winter came. The branch looked bare.</p>
+    <div class="row"><div class="it plate" data-c="L" data-t="22"><h3><i>1</i>Name the goal, set the bud</h3><p>We go through your site and product the way a first-time visitor would, agree on the one number that matters, and write it down.</p></div></div>
+    <div class="row tight"><div class="it plate" data-c="L" data-t="56"><h3><i>2</i>Ship something small, watch it open</h3><p>A first version goes live early. Every week after that brings one improvement, measured against the number from step one.</p></div></div>
+    <div class="row tight"><div class="it plate" data-c="L" data-t="90"><h3><i>3</i>Reach it, in full flower</h3><p>When the number is met, the branch is in flower. Then most people pick the next one.</p></div></div>
+    <div class="row"><p class="it say" data-c="A">There was one bud. Then there were two.</p><p class="it say" data-c="B">So it stayed, and worked, and they opened.</p><p class="it note" data-c="C">A plum tree flowers at the end of winter, one blossom at a time. A good project opens the same way.</p></div>
   </section>
 
   <section class="stop" id="questions">
-    <p class="tale"><span data-way>Late in the year, it came to a door.</span> <span>Somebody had hung out three pictures.</span> <span>They all said the same thing: come in, and ask.</span></p>
-    <h2 data-ink="in">Worth asking before you start.</h2>
-    <div class="tabs" role="tablist" aria-label="Question topics"><button role="tab" id="t0" aria-controls="p0" aria-selected="true">General</button><span>/</span><button role="tab" id="t1" aria-controls="p1" aria-selected="false" tabindex="-1">Process</button><span>/</span><button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">This website</button></div>
+    <h2 class="it name" data-ink>Questions</h2>
+    <p class="it say way">Late in the year, it came to a door.</p>
+    <div class="row"><div class="it plate" data-c="R" id="ask">
+      <h3>Worth asking before you start.</h3>
+      <div class="tabs" role="tablist" aria-label="Question topics"><button role="tab" id="t0" aria-controls="p0" aria-selected="true">General</button><span>/</span><button role="tab" id="t1" aria-controls="p1" aria-selected="false" tabindex="-1">Process</button><span>/</span><button role="tab" id="t2" aria-controls="p2" aria-selected="false" tabindex="-1">This website</button></div>
         <div class="panel" role="tabpanel" id="p0" aria-labelledby="t0">
           <details open><summary>What does KaiŹen do?</summary><p>We design and build brands, websites and digital products, then keep improving them after launch. Design and engineering happen in the same place.</p></details>
           <details><summary>Where does the name come from?</summary><p>Kaizen, <span lang="ja">改善</span>, is Japanese for change for the better. In practice it means steady, small improvements made by the people doing the work.</p></details>
@@ -135,26 +153,30 @@
         </div>
         <div class="panel" role="tabpanel" id="p2" aria-labelledby="t2" hidden>
           <details open><summary>Is everything here really particles?</summary><p>Every picture is, and every headline is set in them before it settles. One field of <b data-count></b> particles takes each form in turn, and the lanterns, fans, cranes and gates along the road are made of the same bead. There are no images or video files on this site.</p></details>
-          <details><summary>Does it work without the motion?</summary><p>Yes. If your device asks for reduced motion, the film becomes a set of still scenes with the same words. Without WebGL you get the same words as plain text.</p></details>
+          <details><summary>Does it work without the motion?</summary><p>Yes. If your device asks for reduced motion, the road stops swinging and the pictures stand still, with the same words. Without WebGL you get the same words as plain text.</p></details>
           <details><summary>Will it slow my computer down?</summary><p>It watches its own frame rate and uses fewer particles when a device needs that.</p></details>
         </div>
+    </div></div>
+    <div class="row"><p class="it say" data-c="A">Somebody had hung out three pictures.</p><p class="it say" data-c="B">They all said the same thing: come in, and ask.</p></div>
   </section>
 
-  <section class="screen" id="start">
-    <p class="tale"><span data-way>It looked back, and every day was written down.</span></p>
-    <h2 class="wall-line">So let’s begin with one percent.</h2>
-    <div class="final-cta" id="finalCta">
-      <p class="big" data-ink="cta">What’s the first thing<br>you would improve?</p>
+  <section class="stop" id="start">
+    <p class="it say way">It looked back, and every day was written down.</p>
+    <p class="vh">So let’s begin with one percent.</p>
+    <div class="it plate inky" id="cta">
+      <h2>What’s the first thing you would improve?</h2>
+      <p><b>One conversation.</b> Tell us what bothers you about your site. We’ll tell you what we would change first, and why.</p>
       <a class="btn solid big-btn" data-mail href="#"><span>Start a project <s>↗</s></span></a>
-      <p class="final-note"><b>One conversation.</b> Tell us what bothers you about your site. We’ll tell you what we would change first, and why.</p>
     </div>
   </section>
 
-  <footer class="stop inky" id="footer">
-    <p class="tale"><span data-way>Day 365. The same pieces. A better whole.</span> <span>You can still find it. It is the red mark above the Z.</span></p>
-    <div><h3>Explore</h3><a href="#top">Back to the top</a><a href="#method">Method</a><a href="#services">Services</a><a href="#principles">Principles</a><a href="#questions">Questions</a></div>
-    <div><h3>Contact</h3><a data-mail data-mail-text href="#"></a><h3>Your time</h3><p id="clock"></p></div>
-    <div><h3>Philosophy</h3><p>Nothing here is thrown away. The particles that drew the koi also drew the cranes, the pagoda and the name behind this slab. You keep what you have and arrange it better.</p><p class="small"><span id="visits">0</span> forms made this visit, 0 particles added</p></div>
+  <footer class="stop" id="footer">
+    <div class="row"><p class="it say" data-c="A">Day 365. The same pieces. A better whole.</p><p class="it say" data-c="C">You can still find it. It is the red mark above the Z.</p></div>
+    <div class="it plate inky" id="foot">
+      <div><h3>Explore</h3><a href="#top">Back to the top</a><a href="#method">Method</a><a href="#services">Services</a><a href="#principles">Principles</a><a href="#questions">Questions</a></div>
+      <div><h3>Contact</h3><a data-mail data-mail-text href="#"></a><h3>Your time</h3><p id="clock"></p></div>
+      <div><h3>Philosophy</h3><p>Nothing here is thrown away. The particles that drew the koi also drew the cranes, the pagoda and the name behind this slab. You keep what you have and arrange it better.</p><p class="small"><span id="visits">0</span> forms made this visit, 0 particles added</p></div>
+    </div>
   </footer>
 </main>
 <div id="track" aria-hidden="true"></div>
