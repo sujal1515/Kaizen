@@ -38,58 +38,47 @@
   float ss(float a,float b,float x){ return smoothstep(a,b,x); }
   float drop(float x){ x=clamp(x,0.,1.); return x<.62 ? 1.-pow(x/.62,2.) : .10*sin((x-.62)/.38*3.14159)*(1.-(x-.62)/.38); } // falls, bounces once
   vec3 flow(vec3 p, float t){ vec3 a=vec3(sin(p.y*1.7+t)+sin(p.z*1.3-t*.7),sin(p.z*1.6+t*.9)+sin(p.x*1.4-t*.8),sin(p.x*1.8-t*.6)+sin(p.y*1.2+t*1.1)); vec3 q=p*2.3+a; return a*.5+.5*vec3(sin(q.y-t),sin(q.z+t),sin(q.x-t*1.3)); }
-  vec3 coil(float u){ float R=.80+.07*sin(u*.5+1.); return vec3(R*1.08*cos(u), R*.92*sin(u), .36*sin(u*.5)+.05*sin(u*2.3)); } // the dragon's flight path
-  const vec3 PART[18]=vec3[18](vec3(0.,-.16,0.),vec3(0.,.34,0.),vec3(0.,.70,0.),vec3(0.,.16,.62),vec3(0.,.10,-.34),vec3(0.,.02,-.48),vec3(0.,-.06,-.62),vec3(0.,-.14,-.76),vec3(0.,-.22,-.90),vec3(-.52,.06,.16),vec3(.52,.06,.16),vec3(.46,.42,.34),vec3(-.46,.42,.34),vec3(0.,.30,.96),vec3(0.,-.10,.70),vec3(0.),vec3(0.,0.,.10),vec3(0.,-.34,.34));
+  void flap(inout vec3 p, inout vec3 n, int part, float a){ if(part==1||part==2){ float s=part==1?1.:-1.; vec3 h=vec3(0.,-.14,s*.07); p-=h; mat2 r=rot(a*s); p.zy=r*p.zy; n.zy=r*n.zy; p+=h; } } // a crane's wings
 
   // moves a stored point to where it is right now in its own form's mechanism. P: driven by the scroll. e: seconds since the form was called
   void animate(int mode, float P, float t, float e, float aux, float seed, inout vec3 p, inout vec3 n, inout float sz, inout vec3 col){
-    if(mode==1){ // kabuto: an exploded drawing that goes back together, part by part
-      int id=int(aux+.5); vec3 d=PART[min(id,17)]; float k=float(id)/17., x=ss(k*.35,k*.35+.65,P);
-      float a=x*(d.x*.7+(id>3&&id<9?0.:.0)); p.xz=rot(a)*p.xz; n.xz=rot(a)*n.xz; p+=d*x; p.y+=.012*sin(t*1.1+k*5.)*(x+.0);
-      if(id==16) col*=.75+.45*sin(t*1.7)*sin(t*.63);
-    } else if(mode==2){ // kumiko: each strip of hinoki slides into its joint, then the lattice breathes in rings
-      if(aux>2.5){ float o=(aux-14.)/216., x=1.-ss(o*1.5,o*1.5+.7,e), sg=mod(aux,2.)<1.?1.:-1.; p.z+=sg*x*1.1+.050*pow(max(0.,sin(o*5.2-t*1.25)),3.); sz*=1.-ss(.75,1.,x); }
-    } else if(mode==3){ // ogi: the bundle sweeps round and leaves one rib behind for each day
-      if(aux>3.5){ float d=(aux-4.)/250.*364., day=P*365., q=max(0.,d-day)/365.*12.56637, L=pow(1.01,day-364.), zm=pow(max(L,.02),-.62); if(d>day){ float f=pow(1.01,day-d); p.xy*=f; sz*=max(f,.35); } p.xy*=zm; sz*=zm; mat2 r=rot(q); p.xy=r*p.xy; n.xy=r*n.xy; p.z+=.022*sin(d*.10-t*1.6)*ss(0.,60.,day-d)*length(p.xy); }
-    } else if(mode==4){ // kitsune: a white mask, painted stroke by stroke
-      if(aux>248.5){ float w=clamp(.35-p.y,0.,1.5); p.x+=w*w*.055*sin(t*1.5+sign(p.x)); p.z+=w*w*.06*sin(t*1.15); }
-      else if(aux>.5){ float on=ss(aux/250.-.02,aux/250.+.015,P*1.04); col=mix(vec3(.97,.95,.91),col,on); p.z+=.012*on*(1.-ss(aux/250.,aux/250.+.12,P*1.04)); }
-    } else if(mode==5){ // pagoda: storeys are lowered on to each other; loose joints let every floor sway against the next
+    if(mode==1){ // koi: two fish chase each other round the sun. P: the circle opens and the sun comes apart in rings
+      if(aux<4.5){ float k=aux-1.; p.xy=rot(t*.06*(k-1.)+P*(k-1.)*1.1)*p.xy; p.xy*=1.+P*.12*k; p.z+=P*(k*.62-.20)+.012*k*sin(t*1.3-k); }
+      else { float w=aux<15.?0.:1., L=p.x, R=.745+P*(.34+.10*sin(t*.7+w*3.)), k=ss(.30,-1.10,L), ph=L*5.2+t*(3.1+P*2.)+w*2.1; p.y+=k*.115*sin(ph)+.012*sin(t*3.1+w*2.1)*ss(.3,.6,L); p.z+=abs(p.y)*.05*sin(t*2.4+w)*ss(.17,.3,abs(p.y));
+        float a=t*.30+w*3.14159+L/R, tl=P*.55*(w*2.-1.); vec2 T=vec2(-sin(a),cos(a)), O=vec2(cos(a),sin(a)); p=vec3(O*(R+p.y),p.z+tl*sin(a)+.05*sin(t*.8+w*3.)); n=normalize(vec3(T*n.x+O*n.y,n.z)); }
+    } else if(mode==2){ // orizuru: a flat sheet, one fold after another, then it tries its wings
+      int id=int(aux+.5); float k=float(id), x=1.-ss(k*.26,k*.26+.75,e); if(id>0&&id<3) flap(p,n,id,-1.15*x-.02+.17*sin(t*1.9)*(1.-x)); if(id>2){ float s=id==3?1.:-1.; vec3 h=vec3(-s*.34,-.30,0.); p-=h; mat2 r=rot(s*(1.9*x-.035*sin(t*1.9+1.))); p.xy=r*p.xy; n.xy=r*n.xy; p+=h; } p.y+=.022*sin(t*1.9-1.2);
+    } else if(mode==3){ // sensu: opens by the same sum as the days, 1.01 to the power of today
+      float k=pow(1.01,(P-1.)*365.), r=length(p.xy), a=atan(p.x,p.y); if(aux>.5&&aux<1.5){ p.z+=(1.-k)*a*.06*r; a*=k; p.xy=r*vec2(sin(a),cos(a)); n.xy*=1.+(1.-k); n=normalize(n); } else if(aux>19.5){ float c=(aux-29.)/9.*1.256; mat2 m=rot(c*(1.-k)); p.xy=m*p.xy; n.xy=m*n.xy; p.z+=(1.-k)*c*.06*r; }
+      else if(aux>4.5){ float w=.10*sin(t*1.5)*ss(0.,-1.,p.y)+.05*sin(t*2.6+p.y*4.)*ss(-.6,-1.1,p.y); p.xy=rot(w)*p.xy; } p.xy=rot(.03*sin(t*.8)*k)*p.xy;
+    } else if(mode==4){ // kumo: drawn in one stroke; the tail keeps rising like smoke
+      float o=aux/255.; sz*=ss(o-.015,o+.02,P*1.04); if(aux>89.5){ float k=(aux-90.)/160.; p.x+=k*k*.115*sin(p.y*4.6-t*2.1); p.z+=k*.10*sin(p.y*3.1-t*1.6); } else if(aux>70.) p.y+=.045*sin(t*1.7); else if(aux>50.) p.xy=vec2(-.02,-.98)+rot(.09*sin(t*1.1))*(p.xy-vec2(-.02,-.98)); else p.xy*=1.+.010*sin(t*1.4);
+    } else if(mode==5){ // five storeys are lowered on to each other; loose joints let every floor sway against the next
       float f=floor(aux/40.+.01); if(aux>.5){ p.y+=1.5*drop((e-.15-f*.30)/.62); float s=(.0045+.050*uJolt)*(f+.6); p.x+=s*sin(t*2.1-f*1.5); p.z+=s*.6*cos(t*1.7-f*1.5); float a=.4*s*sin(t*2.1-f*1.5+1.); p.xz=rot(a)*p.xz; n.xz=rot(a)*n.xz; }
-    } else if(mode==6){ // karakuri: a dead-beat movement; every wheel turns at the ratio its teeth demand
-      float T=floor(t*1.25)+ss(0.,.30,fract(t*1.25)); int id=int(aux+.5); if(id>0){ vec3 w=id>9?vec3(0.,0.,1.):uWh[id-1]; float a=-T*.1308997*w.z*(id>9?3.:1.); mat2 r=rot(a); p.xy=w.xy+r*(p.xy-w.xy); n.xy=r*n.xy; }
-    } else if(mode==7){ // ryu: a straight dragon threaded along a coil around its pearl
-      if(aux>254.5){ p*=1.+.05*sin(t*2.); p.y+=.05*sin(t*.9); return; }
-      if(aux>.5&&aux<100.5){ float w=aux/100.; p.y+=w*.075*sin(p.x*7.-t*4.2+p.z*3.); p.z+=w*.085*sin(p.x*5.-t*3.3+1.7*sign(p.z)); }
-      else if(aux>100.5){ float a=.30*sin(t*2.2+floor((aux-101.)/10.)*1.6); p.x+=a*p.y*-.5; }
-      float u=-t*.42+p.x/.80; vec3 c=coil(u), X=normalize(coil(u+.03)-coil(u-.03)), Y=normalize(vec3(c.xy,.42)); Y=normalize(Y-X*dot(X,Y)); vec3 Z=cross(X,Y);
-      c+=Y*.055*sin(p.x*2.8-t*2.6)*ss(.1,1.4,p.x); p=c+Y*p.y+Z*p.z; n=normalize(X*n.x+Y*n.y+Z*n.z);
-    } else if(mode==8){ // katana: one draw, along the curve of its own blade
-      if(aux>.5){ float dy=P*1.17, y=p.y; p.y+=dy; p.x+=.105*(pow((y-.10)/1.25,2.)-pow((min(y+dy,1.6)-.10)/1.25,2.))*.55; if(aux<200.5){ float g=fract(t*.22)*3.2-1.; col+=vec3(.9)*exp(-pow((p.y-g-p.x*1.6)*7.,2.)); } }
-    } else if(mode==9){ // taiko: don, don, doko-don. The skin rings, the shell answers
-      float bar=t*.62, b=fract(bar)*8.; float h[5]=float[5](0.,2.,4.,5.,6.); float last=-2., next=8.; int li=4, ni=0; for(int i=0;i<5;i++){ if(h[i]<=b){ last=h[i]; li=i; } } for(int i=4;i>=0;i--) if(h[i]>b){ next=h[i]; ni=i; }
-      float ago=(b-last)/.62/8., s1=mod(float(li),2.), s2=mod(float(ni),2.);
-      if(aux>.5&&aux<1.5){ float r=length(p.xy); p.z+=.040*exp(-ago*5.5)*cos(r*17.-ago*46.)*(1.-ss(.50,.60,r)); n=normalize(n+vec3(normalize(p.xy+1e-4)*.55*exp(-ago*5.5)*sin(r*17.-ago*46.),0.)); }
-      else if(aux>200.5){ float me=aux-201., sg=me<.5?-1.:1.; float up=0.; if(abs(s1-me)<.5) up=max(up,.85*ss(0.,.22,ago)*(1.-0.)); else up=.85; if(abs(s2-me)<.5) up=min(up,.85*ss(.0,.75,next-b)); vec3 c=vec3(sg*.62,-.30+.05*sg,1.12); p-=c; mat2 r=rot(up); p.yz=transpose(r)*p.yz; n.yz=transpose(r)*n.yz; p+=c; }
-      else if(aux>1.5) p*=1.+.010*exp(-ago*9.);
-    } else if(mode==10){ // shinkansen: brakes in from the distance, sleepers keep running beneath
-      float v=exp(-e*1.25), far=-26.*v*v; if(aux>254.5){ p.z+=mod(t*(.62+2.5*uJolt)+18.*v,.172); sz*=ss(-2.75,-2.4,p.z)*(1.-ss(1.24,1.36,p.z)); } else { p.z+=far; p.x+=.004*sin(t*7.+p.z); sz*=ss(-9.,-5.,p.z); if(aux>.5) col*=.72+.55*ss(.2,1.,sin(p.z*3.6+t*2.8)); }
-    } else if(mode==11){ // karesansui: the rake goes round for ever, wind softens what it left behind
-      float a=t*.075; if(aux>254.5){ mat2 r=rot(a*6.28318); p.xz=r*p.xz; n.xz=r*n.xz; }
-      else if(aux>.5){ float age=fract(a-(aux-1.)/249.), k=ss(.0,.022,age)*(1.-.92*ss(.80,.995,age)); p.y*=k; n=normalize(vec3(n.x*k,n.y,n.z*k)); col=mix(vec3(.90,.87,.80),col,k); }
-    } else if(mode==12){ // mizuhiki: five cords tied in a single run, light running along them
-      float o=aux/254., h=P*1.04; sz*=ss(o-.004,o+.004,h); p.z+=.10*sin(t*.9+o*12.566)*.35; col+=vec3(1.,.9,.7)*.55*exp(-pow((fract(o-t*.16)-.5)*26.,2.));
-    } else if(mode==13){ // kendama: big cup, small cup, spike. P: 0 → 1 → 2
-      float f=clamp(P,0.,2.), k=min(floor(f),1.), q=f-k, g=ss(.15,.85,q), a0=k<.5?1.5708:-1.5708, a1=k<.5?-1.5708:0.; if(f>1.999){ g=1.; q=1.; }
-      float a=mix(a0,a1,g)+.035*sin(t*1.3); vec3 c=vec3(0.,.16,0.); float y0=k<.5?.57:.565, y1=k<.5?.565:.685; vec3 B=c+vec3(.16*sin(q*3.14159)*(k<.5?1.:-1.),mix(y0,y1,g)+.62*sin(q*3.14159),.10*sin(q*3.14159)); B.x+=-.035*sin(t*1.3)*.57*(1.-sin(q*3.14159));
-      if(aux<.5){ mat2 r=rot(a); p.xy=c.xy+r*(p.xy-c.xy); n.xy=r*n.xy; }
-      else if(aux>200.5){ mat2 r=rot(-q*6.28318*step(q,.999)); p.xy=r*p.xy; n.xy=r*n.xy; p+=B; }
-      else { float u=p.y; vec3 s0=c+vec3(0.,0.,.11), s1=B+vec3(.10,-.10,.20), m=(s0+s1)*.5+vec3(.55,-.45+.25*sin(q*3.14159)+.03*sin(t*1.7),.34); vec3 cc=mix(mix(s0,m,u),mix(m,s1,u),u); p=cc+vec3(p.x,0.,p.z)*1.4; }
-    } else if(mode==14){ // maneki-neko: beckons, tilts its head, the bell answers late
-      float w=sin(t*2.3), b=ss(-.2,1.,w); if(aux>1.5&&aux<2.5){ vec3 c=vec3(-.50,-.04,.17); float k=ss(-.30,.10,p.y), a=(.10+.62*b)*k; p-=c; mat2 r=rot(a); p.yz=r*p.yz; n.yz=r*n.yz; p+=c; }
-      else if(aux>.5&&aux<1.5){ float a=.055*sin(t*1.15); vec3 c=vec3(0.,-.02,0.); p-=c; p.xy=rot(a)*p.xy; n.xy=rot(a)*n.xy; p+=c; }
-      else if(aux>2.5&&aux<3.5){ float a=.28*sin(t*2.3-.8); vec3 c=vec3(0.,-.06,.37); p-=c; p.xy=rot(a)*p.xy; n.xy=rot(a)*n.xy; p+=c; }
-      else if(aux>3.5) col+=vec3(.8,.7,.4)*exp(-pow((p.x-p.y*.4-fract(t*.25)*2.4+.9)*9.,2.));
+    } else if(mode==6){ // fuji: the layers slide up into the frame one behind another, mist drifts between them
+      if(aux>.5){ if(aux>7.5) p.x+=.10*sin(t*.35+aux); else { float k=aux, x=1.-ss(k*.16,k*.16+.85,e); p.y-=x*(k<1.5?-.55:1.15); if(k>2.5) p.y+=.012*sin(p.x*5.+t*(.5+.12*k)+k*2.)*ss(-.6,-.45,p.y); } if(p.y<-.632||p.y>.632||abs(p.x)>1.092) sz=0.; }
+    } else if(mode==7){ // tobi: three cranes on one round flight, each on its own beat
+      if(aux<199.5){ float q=aux-1., c=floor(q/8.); int part=int(q-c*8.+.5); flap(p,n,part,-.12+.48*sin(t*(2.6+c*.25)+c*2.)); p.y+=.05*sin(t*(2.6+c*.25)+c*2.+2.6); float a=t*.34+c*2.0944; vec3 o=vec3(.70*cos(a),.40*sin(a*2.+.6)+.10,.40*sin(a)+.10), v=normalize(vec3(-.70*sin(a),.55*cos(a*2.+.6),.40*cos(a))), X=-v, Z=normalize(cross(X,vec3(0.,1.,0.))), Y=cross(Z,X); p=o+(X*p.x+Y*p.y+Z*p.z)*.40; n=normalize(X*n.x+Y*n.y+Z*n.z); }
+    } else if(mode==8){ // torii: the gate comes down once, all the way, while the sun rises behind it
+      if(aux>1.5&&aux<2.5) p.y+=1.75*drop(P); else if(aux>.5&&aux<1.5) p.y-=.62*(1.-ss(.0,.85,P)); else if(aux>3.5) p.x+=.05*sin(t*.5+p.y*4.);
+      if(aux>2.5&&aux<3.5&&abs(p.y+.75)<.30) p.z+=.012*sin(p.x*9.-t*1.7+p.y*14.);
+    } else if(mode==9){ // asahi: the sun comes up, the clouds draw aside, the birds go
+      if(aux>.5&&aux<1.5) p.y-=.95*(1.-ss(.1,2.1,e)); else if(aux>9.5){ float k=aux-10., b=fract(t*.035+k*.02); vec2 c=vec2(k<1.5?-.48:k<2.5?-.27:-.10,k<1.5?.40:k<2.5?.34:.45); vec2 q=p.xy-c; q.y+=abs(q.x)*.75*sin(t*5.2+k*1.7); p.xy=c+q+vec2(1.5*b-.45,.10*sin(b*6.283)); sz*=ss(0.,.06,b)*(1.-ss(.90,1.,b)); } else if(aux>.5) p.x+=.075*sin(t*.42+aux*1.9)+(1.-ss(.2,1.6,e))*(mod(aux,2.)<1.?.5:-.5);
+      if(aux>.5&&(p.y<-.632||abs(p.x)>1.092)) sz=0.;
+    } else if(mode==10){ // nagare: brakes in from the distance, then runs on the spot with its tail in the wind
+      float v=exp(-e*1.5); p.x+=-7.*v*v; if(aux>9.5){ float k=clamp((aux-10.)/240.,0.,1.); p.y+=k*k*.17*sin(p.x*4.4-t*(5.2+4.*uJolt)); p.z+=k*.13*sin(p.x*3.2-t*4.1); if(abs(p.z)<.2&&col.r<.3){ p.x+=.45*(fract(t*1.1+p.y*3.7)-.5); sz*=ss(0.,.2,fract(t*1.1+p.y*3.7))*(1.-ss(.75,1.,fract(t*1.1+p.y*3.7))); } } else if(aux<1.5) p.y+=.022*sin(t*3.); else p.xy+=vec2(.02*sin(t*6.+aux),.030*sin(t*3.+1.+aux));
+    } else if(mode==11){ // matsu: grows from the root, then moves as a pine does, hardly, and all of it
+      if(aux>7.5&&aux<9.5) p.x+=.07*sin(t*.4+aux*2.); else if(aux>1.5){ float k=aux<9.5?0.:aux-9.; vec2 r=vec2(1.05,-.60); float g=ss(k*.20,k*.20+1.1,e); p.xy=r+(p.xy-r)*mix(.02,1.,g); sz*=ss(.0,.25,g); float d=length(p.xy-r); p.x+=.020*d*sin(t*1.05+k*.7); p.y+=.016*d*sin(t*1.4+k*1.9)*step(.5,k); } else if(aux>.5) p.y-=.7*(1.-ss(.2,1.8,e));
+      if(aux>.5&&(p.y<-.632||p.y>.632||abs(p.x)>1.092)) sz=0.;
+    } else if(mode==12){ // musubi: one cord ties itself, light runs along it, the tassel falls last and swings out
+      if(aux>254.5){ p.y+=.9*drop((P-.80)/.20); sz*=ss(.76,.82,P); float w=.12*sin(t*1.6)*ss(.0,-1.2,p.y); p.xy=vec2(0.,.3)+rot(w)*(p.xy-vec2(0.,.3)); }
+      else { float o=aux/254., h=P*1.25; sz*=ss(o-.004,o+.004,h); p.z+=.035*sin(t*.9+o*12.566); col+=vec3(.55,.50,.45)*exp(-pow((fract(o-t*.16)-.5)*26.,2.)); }
+    } else if(mode==13){ // ume: bud, half open, in flower. P: 0 → 1 → 2, every flower in its own time
+      if(aux>9.5){ float q=aux-10., f=floor(q/12.), k=q-f*12.; vec3 b=uWh[int(f+.5)]; float th=f<.5?-.45:f<1.5?.10:f<2.5?.35:f<3.5?.95:f<4.5?1.15:1.30, g=ss(th,th+.65,P); vec3 c=vec3(b.xy,.10); p-=c;
+        if(k<5.5){ float a=b.z+k*1.2566371, op=mix(1.42,.10+.05*sin(t*1.2+f+k),g); vec2 d=vec2(cos(a),sin(a)), s=vec2(-d.y,d.x); float r=dot(p.xy,d), w=dot(p.xy,s)*mix(.72,1.,g), nr=dot(n.xy,d), nw=dot(n.xy,s); vec2 rz=vec2(cos(op)*r-sin(op)*p.z,sin(op)*r+cos(op)*p.z), nz=vec2(cos(op)*nr-sin(op)*n.z,sin(op)*nr+cos(op)*n.z); p=vec3(d*rz.x+s*w,rz.y); n=vec3(d*nz.x+s*nw,nz.y); p*=mix(.62,1.,g); } else { float x=ss(.35,1.,g); p.xy*=mix(.10,1.,x); sz*=x; p.z*=mix(.5,1.,x); } p+=c; }
+      p.xy+=vec2(.010,.006)*sin(t*.9+p.y*1.5)*(p.y+1.1)*.5*step(.5,aux);
+    } else if(mode==14){ // three pictures on one string: they drop open one after another and swing in turn
+      float k=aux; if(k>.5){ for(float i=k;i>.5;i-=1.){ float y=1.17-(i-1.)*.745, a=2.9*(1.-ss((i-1.)*.42,(i-1.)*.42+.8,e)); a+=.05*sin(t*1.3-i*.9)+.40*exp(-max(0.,e-i*.42-.6)*1.6)*sin(max(0.,e-i*.42-.6)*6.)*step(i*.42+.6,e); if(i<k) a=max(a,0.)*step(a,.3)*.6; vec3 h=vec3(0.,y,.06); p-=h; mat2 r=rot(a); p.yz=r*p.yz; n.yz=r*n.yz; p+=h; } }
     } else if(mode==15){ // the name: letters stand up one after another, the accent lands last
       if(aux>254.5){ float x=drop((P-.72)/.28); p.y+=x*1.2; p.x+=x*.35; } else { float o=aux/250.*.6, x=1.-ss(o,o+.32,P); float a=x*1.5708; p.y+=.33; p.yz=rot(-a)*p.yz; n.yz=rot(-a)*n.yz; p.y-=.33; }
       p.z+=.018*sin(p.x*4.-t*1.5);
@@ -101,26 +90,26 @@
   }
   // in which order do the beads leave for the new form?
   float order(int m, vec3 p, float aux, float h){
-    if(m==1) return 1.-clamp((p.y+1.)/2.4,0.,1.); if(m==2||m==3||m==12||m==15||m==16) return aux/255.; if(m==4) return clamp(length(p.xy),0.,1.); if(m==5) return aux/230.; if(m==6) return fract(atan(p.y,p.x)/6.28318); if(m==7) return clamp(p.x/5.,0.,1.);
-    if(m==8) return clamp((p.y+1.2)/2.,0.,1.); if(m==9) return clamp(length(p.xy),0.,1.); if(m==10) return clamp((1.1-p.z)/3.6,0.,1.); if(m==11) return clamp(length(p.xz)/1.2,0.,1.); if(m==13||m==14) return clamp((p.y+1.)/2.,0.,1.); return h;
+    if(m==1) return clamp(aux<5.?.1:.35-p.x*.4,0.,1.); if(m==2) return aux/5.; if(m==3) return aux<2.?atan(p.x,p.y)/2.6+.5:h; if(m==4||m==12||m==15||m==16) return aux/255.; if(m==5) return aux/230.; if(m==6||m==9) return clamp(aux/12.+h*.2,0.,1.); if(m==7) return aux>199.?h*.3:.2+aux/30.;
+    if(m==8) return clamp(length(p.xy),0.,1.); if(m==10) return clamp((p.x+1.7)/3.4,0.,1.); if(m==11) return clamp((1.1-p.x)/2.2,0.,1.); if(m==13) return clamp((1.1-p.y)/2.2,0.,1.); if(m==14) return clamp((1.2-p.y)/2.3,0.,1.); return h;
   }
   // and how do they travel? d: what is left of the way
   vec3 flight(int m, vec3 d, vec3 pos, float t, float h, vec3 rnd){
     float l=length(d)+1e-3; vec3 f=d/l, sd=normalize(cross(f,vec3(.02,.03,1.))), w=flow(pos*.0042+h*.6,t*.8);
-    if(m==1) return cross(vec3(0.,1.,0.),d)*22.*(rnd.x>.5?1.:.6)+w*300.;                       // orbit in, like parts on a turntable
-    if(m==2){ vec3 a=abs(d); return a.x>a.y&&a.x>30. ? vec3(0.,-d.y,-d.z)*34. : vec3(0.); }       // right angles only
+    if(m==1) return cross(vec3(0.,1.,0.),d)*22.*(rnd.x>.5?1.:.6)+w*300.;                       // swim in, round and round
+    if(m==2){ vec3 a=abs(d); return a.x>a.y&&a.x>30. ? vec3(0.,-d.y,-d.z)*34. : vec3(0.); }       // folded: right angles only
     if(m==3) return cross(vec3(0.,0.,1.),d)*26.;                                                  // swept round, as a fan opens
-    if(m==4) return sd*sin(l*.013+t*3.)*2400.;                                                    // brush strokes
+    if(m==4) return sd*sin(l*.013+t*3.)*2400.;                                                    // one brush stroke
     if(m==5) return vec3(-d.x*8.,900.*sin(h*40.),-d.z*8.);                                        // lowered from above
-    if(m==6) return d*mix(-34.,46.,step(.45,fract(t*2.5+h*.12)))+cross(vec3(0.,0.,1.),d)*9.;       // ratcheted
-    if(m==7) return sd*sin(l*.010-t*5.+h)*4200.+vec3(0.,0.,1.)*cos(l*.010-t*5.)*2600.;             // serpentine
-    if(m==8) return d*70.;                                                                        // a cut
-    if(m==9) return normalize(vec3(pos.xy,1.))*3400.*sin(t*9.7)*ss(40.,300.,l);                    // shaken by the beat
-    if(m==10) return vec3(-d.x*4.,-d.y*4.,d.z*30.)+vec3(0.,0.,1400.);                              // speed lines
-    if(m==11) return vec3(w.x*900.,-1500.*(.4+h),w.z*900.);                                        // poured
+    if(m==6) return d*mix(-34.,46.,step(.45,fract(t*2.5+h*.12)))+cross(vec3(0.,0.,1.),d)*9.;       // slid in, step by step
+    if(m==7) return sd*sin(l*.010-t*5.+h)*4200.+vec3(0.,0.,1.)*cos(l*.010-t*5.)*2600.;             // on the wing
+    if(m==8) return d*70.;                                                                        // straight down, once
+    if(m==9) return normalize(vec3(pos.xy,1.))*3400.*sin(t*9.7)*ss(40.,300.,l);                    // a burst of light
+    if(m==10) return vec3(-d.x*4.,-d.y*4.,d.z*30.)+vec3(0.,0.,1400.);                              // blown in
+    if(m==11) return vec3(w.x*900.,-1500.*(.4+h),w.z*900.);                                        // falling needles
     if(m==12) return (sd*cos(l*.03+h*6.283)+cross(f,sd)*sin(l*.03+h*6.283))*3600.;                 // twisted into cord
-    if(m==13) return vec3(0.,min(l*14.,3800.),0.);                                                // tossed
-    if(m==14) return vec3(0.,2600.*abs(sin(t*7.+h*3.))-900.,0.);                                   // hopping
+    if(m==13) return vec3(0.,min(l*14.,3800.),0.);                                                // growing upwards
+    if(m==14) return vec3(0.,2600.*abs(sin(t*7.+h*3.))-900.,0.);                                   // unrolled
     if(m==15) return vec3(0.,0.,-2600.*h);
     if(m==16) return cross(vec3(0.,0.,1.),d)*38.+w*200.;                                           // spiral
     return w*1500.;
@@ -163,17 +152,19 @@
   vec3 toSun(vec3 p){ p-=uLC; return vec3(dot(p,uLX)/uLR,dot(p,uLY)/uLR,-dot(p,uL)/(uLR*2.4))*.5+.5; }
   float hard(vec3 q,float b){ return step(q.z-b,texture(uSh,q.xy).r); }
   vec3 env(vec3 r){ float u=r.y*.5+.5; vec3 c=mix(uBounce*.55+.02,vec3(.50,.56,.66)*uAmb,smoothstep(.34,.92,u)); c+=uKey*1.14*smoothstep(.72,.90,dot(r,uL)); c+=vec3(.55,.66,.85)*smoothstep(.90,.96,dot(r,normalize(vec3(.92,.18,.35)))); return c; }
-  vec3 shade(vec3 c,vec3 n,vec3 v,float m,float sh){
-    float d=max(dot(n,uL),0.)*sh, nv=max(dot(n,v),0.), fr=pow(1.-nv,5.); vec3 amb=mix(uBounce*.55+.10,vec3(.46,.50,.58),n.y*.5+.5)*uAmb, r=reflect(-v,n), h=normalize(uL+v); float nh=max(dot(n,h),0.);
-    vec3 sun=uKey, rim=uRim*pow(1.-nv,3.)*(.35+.65*max(n.y,0.)); if(m>2.5) return c*1.25;
+  float grey(vec3 c){ return dot(c,vec3(.33)); }
+  // the scene colours the light, but only so far: white paper stays white, ink stays black, red stays red
+  vec3 shade(vec3 c,vec3 n,vec3 v,float m,float sh){ vec3 kB=mix(vec3(max(grey(uBounce),.34)),uBounce,.26), kA=mix(vec3(max(grey(uAmb),.98)),uAmb,.45), kK=mix(vec3(max(grey(uKey),1.04)),uKey,.55); sh=mix(.30,1.,sh);
+    float d=max(dot(n,uL),0.)*sh, nv=max(dot(n,v),0.), fr=pow(1.-nv,5.); vec3 amb=mix(kB*.55+.13,vec3(.50,.51,.54),n.y*.5+.5)*kA, r=reflect(-v,n), h=normalize(uL+v); float nh=max(dot(n,h),0.);
+    vec3 sun=kK, rim=uRim*pow(1.-nv,3.)*(.35+.65*max(n.y,0.)); if(m>2.5) return c*1.25;
     if(m>1.5) return c*(env(r)*.66*mix(.55,1.,sh)+amb*.34+sun*d*.34)+c*sun*pow(nh,60.)*.7*sh+fr*.16+rim;
     vec3 o=c*(amb*.82+sun*d*.92); if(m>.5) o+=(.045+.55*fr)*env(r)*mix(.5,1.,sh)+sun*pow(nh,110.)*.42*sh+sun*pow(nh,16.)*.05*sh; return o+rim;
   }`;
   const BEAD_FS = HEAD + `
   in vec3 vC; in float vPx; in float vA; in float vR; uniform vec3 uL; out vec4 o;
-  void main(){ // the one bead everything is made of: a round, softly domed disc
-    vec2 p=gl_PointCoord*2.-1.; p.y=-p.y; float r=length(p)*mix(.68,1.,smoothstep(3.,7.,vPx)), w=1.1/max(vPx,2.); float a=1.-smoothstep(1.-w,1.,r); a*=vA; if(a<.10) discard;
-    float k=smoothstep(3.5,9.,vPx); vec3 c=vC*(1.+k*(.22*dot(p,uL.xy)-.20*r*r+.06)); float mx=max(c.r,max(c.g,c.b)); if(mx>1.) c=mix(c/mx,vec3(1.),min((mx-1.)*.7,.62)); o=vec4(c*a,a); gl_FragDepth=gl_FragCoord.z+r*r*vR;
+  void main(){ // the one bead everything is made of: a perfectly round disc with a clean edge and a fine rim, so each stays distinct
+    vec2 p=gl_PointCoord*2.-1.; p.y=-p.y; float r=length(p), w=1.15/max(vPx,2.), a=vPx<2.2?1.:clamp((1.-r)/w+.45,0.,1.); a*=vA; if(a<.45*vA||a<.04) discard;
+    float k=smoothstep(3.2,7.5,vPx); vec3 c=vC*(1.+k*(.13*dot(p,uL.xy)+.05)); c*=1.-k*.34*smoothstep(.62,.93,r); c+=k*.045*(1.-smoothstep(.0,.42,length(p-uL.xy*.34))); float mx=max(c.r,max(c.g,c.b)); if(mx>1.) c=mix(c/mx,vec3(1.),min((mx-1.)*.7,.62)); o=vec4(c*a,a); gl_FragDepth=gl_FragCoord.z+r*r*vR;
   }`;
 
   const DRAW_VS = HEAD + VIEW + LIGHT + `
@@ -183,8 +174,8 @@
     vec3 p=aPos.xyz, n=aNrm.xyz; float nl=length(n); n/=max(nl,.001); float lit=aNrm.w*aCol.a, hgt=dot(p-uO,uN);
     vec3 v=normalize(uEye-p); if(uMirror>.5){ if(hgt<0.){ gl_Position=vec4(9.); return; } p-=2.*hgt*uN; vec3 m=n-2.*dot(n,uN)*uN; v=normalize(uEye-p); if(lit>.5&&dot(m,v)<-.1){ gl_Position=vec4(9.); return; } v=v-2.*dot(v,uN)*uN; }
     vec3 e=(uV*vec4(p,1.)).xyz; float ps=${CAM}./max(40.,${CAM}.-e.z), cull=lit*smoothstep(-.02,-.22,dot(n,v)), px=aPos.w*ps*uZ*uDpr*uSizeK*(1.-cull);
-    gl_Position=vec4(e.xy*ps/(uRes*.5),clamp(-e.z/${DEPTH}.,-1.,1.),1.); vA=clamp(px,0.,1.)*uFade*smoothstep(60.,170.,${CAM}.-e.z); vR=aPos.w*uSizeK*.5/(2.*${DEPTH}.); vPx=max(px+1.5*lit*smoothstep(.5,1.5,px),1.2); gl_PointSize=vPx; if(px<.05||vA<.02||${CAM}.-e.z<60.) gl_Position=vec4(9.,9.,9.,1.);
-    float sh=1.; if(uShOn>.5&&lit>.2){ vec3 q=toSun(aPos.xyz+n*3.); if(all(lessThan(abs(q-.5),vec3(.495)))){ float e=1.6/1024.; sh=.2*(hard(q,.004)+hard(q+vec3(e,e,0.),.004)+hard(q+vec3(-e,e,0.),.004)+hard(q+vec3(e,-e,0.),.004)+hard(q+vec3(-e,-e,0.),.004)); } sh=mix(1.,sh,lit); }
+    gl_Position=vec4(e.xy*ps/(uRes*.5),clamp(-e.z/${DEPTH}.,-1.,1.),1.); vA=clamp(px,0.,1.)*uFade*smoothstep(60.,170.,${CAM}.-e.z); vR=aPos.w*uSizeK*.5/(2.*${DEPTH}.); vPx=max(px+.8*lit*smoothstep(.5,1.5,px),1.2); gl_PointSize=vPx; if(px<.05||vA<.02||${CAM}.-e.z<60.) gl_Position=vec4(9.,9.,9.,1.);
+    float sh=1.; if(uShOn>.5&&lit>.2&&cull<.95&&abs(gl_Position.x)<1.05&&abs(gl_Position.y)<1.05){ vec3 q=toSun(aPos.xyz+n*3.); if(all(lessThan(abs(q-.5),vec3(.495)))){ float a=6.2832*fract(sin(float(gl_VertexID)*12.9898)*43758.5453); sh=0.; for(int i=0;i<6;i++){ float r=sqrt((float(i)+.5)/6.)*3./1024., t=a+float(i)*2.39996; sh+=hard(q+vec3(cos(t)*r,sin(t)*r,0.),.0045); } sh/=6.; } sh=mix(1.,sh,lit); }
     vec3 c=mix(aCol.rgb,shade(aCol.rgb,n,v,aVel.w,sh),lit); { vec3 q=max(c-.74,0.); c=min(c,vec3(.74))+q/(1.+3.2*q); } vC=c*uDim;
   }`;
 
@@ -325,7 +316,7 @@
     o=vec4(col*uFade,1.);
   }`;
 
-  /* ---- roadside: parasols, lamps, pinwheels and the gates across the road, in the same bead ---- */
+  /* ---- roadside: lanterns, fans, clouds, cranes and the gates across the road, in the same bead ---- */
   const SIDE_VS = HEAD + VIEW + LIGHT + PROFILE + `
   layout(location=0) in vec4 aP; layout(location=1) in vec4 aQ; layout(location=2) in vec4 aC;
   uniform vec4 uAt; uniform vec4 uTurn; // x, s, height, scale · spin, lean back, turn, axis
@@ -433,7 +424,7 @@
   const LENS_FS = HEAD + `
   in vec2 vQ; out vec4 o; uniform sampler2D uC,uDz,uGl; uniform vec2 uRes; uniform float uFocus,uAp,uMaxC,uFilm,uTime,uDip,uGlow,uFirst;
   float dist(vec2 u){ return ${CAM}.+(textureLod(uDz,u,0.).r*2.-1.)*${DEPTH}.; }
-  float coc(float d){ return clamp(uAp*abs(d-uFocus)/max(d,80.)-.7,0.,uMaxC); }
+  float coc(float d){ return clamp(uAp*abs(d-uFocus)/max(d,80.)-1.9,0.,uMaxC); }
   void main(){
     vec3 c=textureLod(uC,vQ,0.).rgb;
     if(uAp>.6){ float d0=dist(vQ), c0=coc(d0), tot=1., r=1.1, th=0.; vec2 px=1./uRes; for(int i=0;i<44&&r<uMaxC;i++){ th+=2.39996; vec2 u=vQ+vec2(cos(th),sin(th))*px*r; float d=dist(u), s=coc(d); if(d>d0) s=min(s,c0*2.); float m=smoothstep(r-.6,r+.6,s); c+=mix(c/tot,textureLod(uC,u,0.).rgb,m); tot+=1.; r+=uMaxC*uMaxC/(88.*r)+.12; } c/=tot; }
@@ -441,11 +432,11 @@
     vec2 q=vQ-.5; c*=1.-uFilm*.50*smoothstep(.20,.86,length(q*vec2(1.,.86)));
     c=mix(c,c*vec3(.20,.18,.30),abs(uFirst)*.86*(uFirst>0.?1.-smoothstep(.18,.60,vQ.x):max(1.-smoothstep(.30,.50,vQ.y),.85*smoothstep(.62,.76,vQ.y))));
     float l=dot(c,vec3(.3,.59,.11)); vec3 g=mix(vec3(l),c,1.10); g=mix(g,g*g*(3.-2.*g),.30); g+=vec3(-.010,.002,.022)*(1.-l)*(1.-l)+vec3(.018,.006,-.012)*l; c=mix(c,g,uFilm);
-    vec2 s=floor(vQ*uRes/1.4)+floor(uTime*24.)*vec2(17.,31.); c+=(fract(52.9829189*fract(dot(s,vec2(.06711056,.00583715))))-.5)*.030*uFilm;
+    vec2 s=floor(vQ*uRes/1.4)+floor(uTime*24.)*vec2(17.,31.); c+=(fract(52.9829189*fract(dot(s,vec2(.06711056,.00583715))))-.5)*.010*uFilm;
     o=vec4(max(c,0.)*(1.-uDip),1.);
   }`;
 
-  const MODES = { kabuto: 1, kumiko: 2, ogi: 3, kitsune: 4, pagoda: 5, karakuri: 6, ryu: 7, katana: 8, taiko: 9, shinkansen: 10, garden: 11, mizuhiki: 12, kendama: 13, maneki: 14, wordmark: 15, sun: 16, wall: 17 };
+  const MODES = { koi: 1, tsuru: 2, ogi: 3, kumo: 4, pagoda: 5, fuji: 6, tobi: 7, torii: 8, asahi: 9, nagare: 10, matsu: 11, musubi: 12, ume: 13, sanmai: 14, wordmark: 15, sun: 16, wall: 17 };
 
   function compose(x, y, z, s, rx, ry, rz) { // T · S · Rx · Ry · Rz, column major
     const a = Math.cos(rx), b = Math.sin(rx), c = Math.cos(ry), d = Math.sin(ry), e = Math.cos(rz), f = Math.sin(rz);
@@ -484,7 +475,7 @@
       if (tf) gl.transformFeedbackVaryings(p, tf, gl.INTERLEAVED_ATTRIBS); gl.linkProgram(p); const o = { p, u: {} }; pending.push([o, a, b]); return o;
     };
     // The movement shader knows every form and takes seconds to compile. So the page opens on a small one that only knows
-    // the helmet, and the full one is compiled in the background and takes over when it is ready.
+    // the koi, and the full one is compiled in the background and takes over when it is ready.
     const later = gl.getExtension('KHR_parallel_shader_compile'), outs = ['oPos', 'oVel', 'oCol', 'oNrm'];
     const first = SIM_VS.replace('order(uModeA,', 'order(1,').replace('animate(mode,P,', 'animate(1,P,').replace('animate(mode,Pp,', 'animate(1,Pp,').replace('flight(mode,d,pos,uTime,h1,vec3(h1,h2,h3))', '(cur?flight(1,d,pos,uTime,h1,vec3(h1,h2,h3)):flight(0,d,pos,uTime,h1,vec3(h1,h2,h3)))');
     let sim = prog(later ? first : SIM_VS, NULL_FS, outs), full = null; const draw = prog(DRAW_VS, BEAD_FS), plain = prog(ROAD_VS, later ? ROAD_FS.replace('QUICK=false', 'QUICK=true') : ROAD_FS), sunP = prog(SUN_VS, SUN_FS), sunQ = prog(SUNQ_VS, SUNQ_FS), skyP = prog(FULL_VS, SKY_FS), airP = prog(AIR_VS, BEAD_FS), oneP = prog(ONE_VS, ONE_FS), glowP = prog(FULL_VS, GLOW_FS), lensP = prog(FULL_VS, LENS_FS), sideP = prog(SIDE_VS, BEAD_FS), slabP = prog(SLAB_VS, SLAB_FS), ink = prog(INK_VS, INK_FS);
@@ -525,7 +516,7 @@
     const ready = {};
     const upload = (name, d) => {
       const i = names.indexOf(name), put = (u, type, data) => { gl.activeTexture(gl.TEXTURE0 + u); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, W, H, 1, gl.RGBA, type, data); };
-      put(0, gl.FLOAT, d.pos); put(1, gl.UNSIGNED_BYTE, d.nrm); put(2, gl.UNSIGNED_BYTE, d.col); if (full && name !== 'kabuto') held.push(name); else ready[name] = true;
+      put(0, gl.FLOAT, d.pos); put(1, gl.UNSIGNED_BYTE, d.nrm); put(2, gl.UNSIGNED_BYTE, d.col); if (full && name !== 'koi') held.push(name); else ready[name] = true;
     };
     /* road paint and the side profile */
     const tD = gl.createTexture(); gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, tD); gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, 1, 1, 0, gl.RED, gl.UNSIGNED_BYTE, new Uint8Array(1));
@@ -610,16 +601,16 @@
       /* 1 · what the sun can see */
       if (sunOn) {
         gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null); gl.bindFramebuffer(gl.FRAMEBUFFER, fS); gl.viewport(0, 0, SHN, SHN); gl.clear(gl.DEPTH_BUFFER_BIT);
-        gl.useProgram(sunP.p); light(sunP.u, false); gl.uniform1f(sunP.u.uSizeK, sizeK); gl.uniform1f(sunP.u.uShN, SHN); gl.bindVertexArray(vao[cur]); gl.drawArrays(gl.POINTS, 0, E.count);
+        gl.useProgram(sunP.p); light(sunP.u, false); const nS = E.count >> 1; gl.uniform1f(sunP.u.uSizeK, sizeK * 1.41); gl.uniform1f(sunP.u.uShN, SHN); gl.bindVertexArray(vao[cur]); gl.drawArrays(gl.POINTS, 0, nS);
         gl.useProgram(sunQ.p); light(sunQ.u, false); gl.bindVertexArray(empty); for (const b of E.slabs) { gl.uniformMatrix4fv(sunQ.u.uM, false, b.M); gl.uniform4fv(sunQ.u.uR, b.r); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); }
         gl.activeTexture(gl.TEXTURE9); gl.bindTexture(gl.TEXTURE_2D, tS); gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, tS);
       }
       const stand = m => { const u = sideP.u; gl.useProgram(sideP.p); prof(u); light(u, false); gl.uniform1f(u.uDpr, E.dpr * (m ? .5 : 1)); gl.uniform1f(u.uFade, R.fade * R.tilt); gl.uniform1f(u.uU, R.u); gl.uniform1f(u.uMirror, m);
-        for (const b of E.stand) { const q = props[b.name], g = q && (q[Math.min(2, b.lod + m)] || q[0]); if (!g) continue; const n = g.n; gl.uniform4fv(u.uAt, b.at); gl.uniform4fv(u.uTurn, b.turn); gl.uniform1f(u.uSize, g.d * b.at[3] * 1.6); gl.uniform1f(u.uNear, b.name === 'gate' ? (R.near || 0) : -400); gl.bindVertexArray(g.v); gl.drawArrays(gl.POINTS, 0, n); } };
+        for (const b of E.stand) { const q = props[b.name], g = q && (q[Math.min(2, b.lod + m)] || q[0]); if (!g) continue; const n = g.n; gl.uniform4fv(u.uAt, b.at); gl.uniform4fv(u.uTurn, b.turn); gl.uniform1f(u.uSize, g.d * b.at[3] * 1.48); gl.uniform1f(u.uNear, b.name === 'gate' ? (R.near || 0) : -400); gl.bindVertexArray(g.v); gl.drawArrays(gl.POINTS, 0, n); } };
       const slabs = m => { const u = slabP.u; gl.useProgram(slabP.p); see(u); gl.bindVertexArray(empty); gl.uniform2f(u.uRes, E.w, E.h); gl.uniform1f(u.uFade, R.fade); gl.uniform1f(u.uMirror, m); gl.uniform3fv(u.uO, pd.o); gl.uniform3fv(u.uN, pd.n); gl.uniform3fv(u.uL, L);
         for (const b of E.slabs) { gl.uniformMatrix4fv(u.uM, false, b.M); gl.uniform4fv(u.uR, b.r); gl.uniform1f(u.uT, b.t); gl.uniform3fv(u.uTop, b.top); gl.uniform3fv(u.uSide, b.side); gl.uniform3fv(u.uLine, b.line); for (const f of [2, 3, 4, 1, 0]) { gl.uniform1i(u.uFace, f); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } } };
       const field = m => { const u = draw.u; gl.useProgram(draw.p); gl.bindVertexArray(vao[cur]); light(u, sunOn && !m); gl.uniform2f(u.uRes, E.w, E.h); gl.uniform1f(u.uDpr, E.dpr * (m ? .5 : 1)); gl.uniform1f(u.uDim, E.dim); gl.uniform1f(u.uFade, E.fade); gl.uniform1f(u.uMirror, m); gl.uniform3fv(u.uO, pd.o); gl.uniform3fv(u.uN, pd.n);
-        const n = m ? E.count >> 1 : E.count; gl.uniform1f(u.uSizeK, Math.sqrt(N / n)); gl.drawArrays(gl.POINTS, 0, n); };
+        const n = m ? E.count / 3 | 0 : E.count; gl.uniform1f(u.uSizeK, Math.sqrt(N / n)); gl.drawArrays(gl.POINTS, 0, n); };
       gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
       /* 2 · the mirror image in the polished parts of the road */
       if (mir) {
@@ -646,7 +637,7 @@
         gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(empty); const g = glowP.u, tri = () => gl.drawArrays(gl.TRIANGLES, 0, 3); gl.useProgram(glowP.p); gl.viewport(0, 0, F.gw, F.gh);
         gl.bindFramebuffer(gl.FRAMEBUFFER, F.fb[1]); gl.uniform1i(g.uC, 10); gl.uniform1f(g.uCut, .70); gl.uniform2f(g.uStep, 1 / F.w, 1 / F.h); tri(); gl.uniform1f(g.uCut, 0);
         for (const k of [1, 2.2]) { gl.bindFramebuffer(gl.FRAMEBUFFER, F.fb[2]); gl.uniform1i(g.uC, 12); gl.uniform2f(g.uStep, k / F.gw, 0); tri(); gl.bindFramebuffer(gl.FRAMEBUFFER, F.fb[1]); gl.uniform1i(g.uC, 13); gl.uniform2f(g.uStep, 0, k / F.gh); tri(); }
-        const u = lensP.u; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(lensP.p); gl.uniform1i(u.uC, 10); gl.uniform1i(u.uDz, 11); gl.uniform1i(u.uGl, 12); gl.uniform2f(u.uRes, F.w, F.h); gl.uniform1f(u.uFocus, K.focus); gl.uniform1f(u.uAp, K.ap * E.dpr); gl.uniform1f(u.uMaxC, 13 * E.dpr); gl.uniform1f(u.uFilm, K.film); gl.uniform1f(u.uTime, now); gl.uniform1f(u.uDip, K.dip); gl.uniform1f(u.uFirst, E.cam.first || 0); gl.uniform1f(u.uGlow, ((.10 + .62 * K.film) * R.fade) * .68); tri();
+        const u = lensP.u; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.useProgram(lensP.p); gl.uniform1i(u.uC, 10); gl.uniform1i(u.uDz, 11); gl.uniform1i(u.uGl, 12); gl.uniform2f(u.uRes, F.w, F.h); gl.uniform1f(u.uFocus, K.focus); gl.uniform1f(u.uAp, K.ap * E.dpr); gl.uniform1f(u.uMaxC, 13 * E.dpr); gl.uniform1f(u.uFilm, K.film); gl.uniform1f(u.uTime, now); gl.uniform1f(u.uDip, K.dip); gl.uniform1f(u.uFirst, E.cam.first || 0); gl.uniform1f(u.uGlow, ((.10 + .62 * K.film) * R.fade) * .40); tri();
         gl.enable(gl.BLEND);
       }
       if (E.inks.length) {

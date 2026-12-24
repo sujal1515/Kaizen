@@ -18,7 +18,7 @@
   const mobile = () => innerWidth <= 860;
   const rgb = h => [h >> 16 & 255, h >> 8 & 255, h & 255].map(v => v / 255);
   const INKD = [.105, .10, .11], INKL = [.945, .935, .91];
-  const LAYERS = ['kabuto', 'kumiko', 'ogi', 'kitsune', 'taiko', 'karakuri', 'ryu', 'garden', 'katana', 'shinkansen', 'pagoda', 'mizuhiki', 'kendama', 'maneki', 'wordmark', 'sun', 'wall'];
+  const LAYERS = ['koi', 'tsuru', 'ogi', 'kumo', 'asahi', 'fuji', 'tobi', 'matsu', 'torii', 'nagare', 'pagoda', 'musubi', 'ume', 'sanmai', 'wordmark', 'sun', 'wall'];
 
   /* The film, scene by scene.
      film, read: how many screens of scrolling go to the pictures and to the words · fly: how the camera travels there
@@ -27,41 +27,41 @@
      tx, ty: push it off centre, roll. Two numbers are a move from one to the other. Shot n carries line n of the tale in index.html.
      road, light, mat: colour of the stretch, white paint?, and [pattern, gloss, inlay, depth] of its carving */
   const STOPS = [
-    { id: 'top', name: 'KaiŹen', word: 'KaiŹen', road: 0xCBCBCA, light: 0, mat: [0, .55, 0, .8], form: 'kabuto', side: 'poster', film: 4.2, read: 0, shots: [
-      [0, .22, 0, { az: [-30, -25], el: [3, 5], r: [1.50, 1.38], z: .62, tx: -.215, ap: 5 }],
-      [.22, .47, 1, { az: [16, -10], el: [1, 4], r: [.56, .44], z: .9, aim: -.02 }],
-      [.47, .74, 1, { az: [-64, 34], el: [10, 20], r: [1.75, 1.95], z: .75, roll: [-4, 3] }],
-      [.74, 1, 1, { az: [-24, 8], el: [58, 34], r: [1.55, 1.9], z: .7 }]] },
-    { id: 'method', name: 'Method', word: 'Method', road: 0xD8331A, light: 1, mat: [1, .72, 1, 1], form: 'kumiko', side: 'L', film: 1.8, read: .8, fly: 'low', shots: [
-      [0, .46, 0, { az: [-52, -30], el: [5, 9], r: [.70, .62], z: .8 }],
-      [.46, 1, 0, { az: [-30, 18], el: [9, 12], r: [.62, 1.3], z: .8 }]] },
+    { id: 'top', name: 'KaiŹen', word: 'KaiŹen', road: 0xCBCBCA, light: 0, mat: [0, .55, 0, .8], form: 'koi', side: 'poster', film: 4.2, read: 0, shots: [
+      [0, .22, 0, { az: [-30, -24], el: [3, 6], r: [1.42, 1.30], z: .62, tx: -.215, ap: 5 }],
+      [.22, .47, 1, { az: [22, -6], el: [6, 12], r: [.66, .52], z: .9, aim: .10 }],
+      [.47, .74, 1, { az: [-58, 30], el: [12, 24], r: [1.60, 1.85], z: .75, roll: [-4, 3] }],
+      [.74, 1, 1, { az: [-24, 8], el: [52, 32], r: [1.45, 1.75], z: .7 }]] },
+    { id: 'method', name: 'Method', word: 'Method', road: 0xD8331A, light: 1, mat: [1, .72, 1, 1], form: 'tsuru', side: 'L', film: 1.8, read: .8, fly: 'low', shots: [
+      [0, .46, 0, { az: [-58, -34], el: [8, 12], r: [.92, .80], z: .7, roll: [3, 0] }],
+      [.46, 1, 0, { az: [-34, 22], el: [12, 16], r: [.80, 1.45], z: .8 }]] },
     { id: 'curve', name: 'The sum', word: 'The sum', road: 0x26262B, light: 1, mat: [2, .85, 1, 1], form: 'ogi', side: 'L', film: 1.9, read: 1.3, fly: 'crane', shots: [
-      [0, .48, 1, { az: [58, 26], el: [6, 12], r: [.50, .66], z: .8, roll: [6, 0] }],
-      [.48, 1, 0, { az: [26, -8], el: [12, 24], r: [.66, 1.35], z: .8 }]] },
-    { id: 'services', name: 'Services', word: 'Services', road: 0x4E2C78, light: 1, mat: [6, .70, .9, 1], form: 'kitsune', side: 'R', film: 4.4, read: 1.8, settle: .91, fly: 'side', shots: [
-      [0, .18, 1, { az: [-14, 6], el: [0, 3], r: [.74, .58], z: .9, aim: .06 }],
-      [.18, .36, 1, { az: [-58, -34], el: [6, 12], r: [1.05, .92], z: .7, roll: [-5, -2] }],
-      [.36, .54, 1, { az: [34, 14], el: [3, 5], r: [.50, .62], z: .8 }],
-      [.54, .72, 1, { az: [-26, 30], el: [2, 10], r: [1.42, 1.30], z: .55, aim: -.16, roll: [5, -4] }],
-      [.72, 1, 1, { az: [-34, 0], el: [74, 46], r: [1.05, 1.25], z: .9 }]] },
-    { id: 'arrive', name: 'Arrive', word: 'Arrive', road: 0x0F5141, light: 1, mat: [4, .75, 1, 1], form: 'katana', side: 'L', film: 1.9, read: .8, fly: 'low', shots: [
-      [0, .42, 1, { az: [-46, -36], el: [4, 6], r: [.66, .60], z: .9, roll: [-6, -3] }],
-      [.42, 1, 1, { az: [14, 0], el: [5, 9], r: [1.05, 1.10], z: [.40, 1.3] }]] },
-    { id: 'momentum', name: 'Momentum', word: 'Momentum', road: 0xE9DEC4, light: 0, mat: [5, .45, 0, 1.25], form: 'shinkansen', side: 'R', film: 1.8, read: .8, fly: 'fast', shots: [
-      [0, .5, 1, { az: [-6, -16], el: [2, 4], r: [.80, .95], z: .45, roll: [-7, -3] }],
-      [.5, 1, 1, { az: [-62, -40], el: [7, 14], r: [1.05, 1.3], z: .8 }]] },
+      [0, .48, 1, { az: [44, 24], el: [4, 9], r: [.74, .80], z: .8, aim: .10, roll: [5, 0] }],
+      [.48, 1, 0, { az: [24, -8], el: [9, 18], r: [.80, 1.25], z: .8 }]] },
+    { id: 'services', name: 'Services', word: 'Services', road: 0x4E2C78, light: 1, mat: [6, .70, .9, 1], form: 'kumo', side: 'R', film: 4.4, read: 1.8, settle: .91, fly: 'side', shots: [
+      [0, .18, 1, { az: [-26, 8], el: [2, 5], r: [.60, .74], z: .9, aim: -.10 }],
+      [.18, .36, 1, { az: [-40, -18], el: [4, 9], r: [1.02, .92], z: .7, roll: [-4, -1] }],
+      [.36, .54, 1, { az: [38, 12], el: [6, 8], r: [.72, .90], z: .7 }],
+      [.54, .72, 1, { az: [-34, 26], el: [2, 14], r: [1.20, 1.10], z: .6, roll: [5, -4] }],
+      [.72, 1, 1, { az: [30, -8], el: [5, 10], r: [.70, 1.12], z: .8, tx: [.10, 0] }]] },
+    { id: 'arrive', name: 'Arrive', word: 'Arrive', road: 0x0F5141, light: 1, mat: [4, .75, 1, 1], form: 'torii', side: 'L', film: 1.9, read: .8, fly: 'low', shots: [
+      [0, .42, 1, { az: [-40, -30], el: [2, 5], r: [.78, .70], z: .8, roll: [-5, -2] }],
+      [.42, 1, 1, { az: [12, 0], el: [3, 8], r: [1.12, 1.16], z: [.40, 1.2] }]] },
+    { id: 'momentum', name: 'Momentum', word: 'Momentum', road: 0xE9DEC4, light: 0, mat: [5, .45, 0, 1.25], form: 'nagare', side: 'R', film: 1.8, read: .8, fly: 'fast', shots: [
+      [0, .5, 1, { az: [42, 26], el: [4, 6], r: [.62, .74], z: .55, roll: [-6, -3] }],
+      [.5, 1, 1, { az: [-40, -12], el: [7, 13], r: [.95, 1.2], z: .8 }]] },
     { id: 'longview', name: 'Long view', word: 'Long view', road: 0x1B4288, light: 1, mat: [3, .82, .9, 1.1], form: 'pagoda', side: 'L', film: 2.2, read: .8, fly: 'side', shots: [
-      [0, .46, 1, { az: [26, 16], el: [2, 3], r: [1.12, 1.02], z: .42, roll: [5, 2] }],
-      [.46, 1, 1, { az: [58, -6], el: [38, 20], r: [1.35, 1.3], z: .8 }]] },
-    { id: 'promise', name: 'Promise', word: 'Promise', road: 0xE9AE3F, light: 0, mat: [9, .55, 0, 1.1], form: 'mizuhiki', side: 'R', film: 1.8, read: .8, fly: 'crane', shots: [
-      [0, .5, 0, { az: [-50, -22], el: [9, 5], r: [.62, .56], z: .8, roll: [4, 0] }],
-      [.5, 1, 0, { az: [-22, 16], el: [5, 14], r: [.56, 1.3], z: .8 }]] },
-    { id: 'steps', name: 'Steps', word: 'Steps', road: 0xF1EFE9, light: 0, mat: [7, .50, 0, .8], form: 'kendama', side: 'L', film: 1.9, read: 1.7, fly: 'low', shots: [
-      [0, .5, 1, { az: [-30, 26], el: [66, 48], r: [.90, 1.0], z: .8 }],
-      [.5, 1, 1, { az: [34, 4], el: [3, 8], r: [.85, 1.25], z: .6 }]] },
-    { id: 'questions', name: 'Questions', word: 'Questions', road: 0xB9BBBE, light: 0, mat: [8, .45, 0, 1.1], form: 'maneki', side: 'R', film: 1.8, read: .8, fly: 'side', shots: [
-      [0, .5, 0, { az: [-8, -4], el: [4, 4], r: [2.5, 1.35], z: .8 }],
-      [.5, 1, 1, { az: [30, 12], el: [6, 9], r: [.52, .72], z: .9, aim: .26 }]] },
+      [0, .46, 1, { az: [24, 12], el: [2, 3], r: [1.08, 1.00], z: .42, roll: [5, 2] }],
+      [.46, 1, 1, { az: [50, -6], el: [30, 16], r: [1.30, 1.28], z: .8 }]] },
+    { id: 'promise', name: 'Promise', word: 'Promise', road: 0xE9AE3F, light: 0, mat: [9, .55, 0, 1.1], form: 'musubi', side: 'R', film: 1.8, read: .8, fly: 'crane', shots: [
+      [0, .5, 0, { az: [-46, -20], el: [9, 5], r: [.60, .54], z: .8, aim: .30, roll: [4, 0] }],
+      [.5, 1, 0, { az: [-20, 14], el: [5, 12], r: [.54, 1.25], z: .8, aim: [.30, 0] }]] },
+    { id: 'steps', name: 'Steps', word: 'Steps', road: 0xF1EFE9, light: 0, mat: [7, .50, 0, .8], form: 'ume', side: 'L', film: 1.9, read: 1.7, fly: 'low', shots: [
+      [0, .5, 1, { az: [-38, -14], el: [6, 9], r: [.52, .60], z: .8, aim: .16 }],
+      [.5, 1, 1, { az: [30, 4], el: [4, 9], r: [.92, 1.22], z: .7 }]] },
+    { id: 'questions', name: 'Questions', word: 'Questions', road: 0xB9BBBE, light: 0, mat: [8, .45, 0, 1.1], form: 'sanmai', side: 'R', film: 1.8, read: .8, fly: 'side', shots: [
+      [0, .5, 0, { az: [-14, -8], el: [4, 4], r: [2.4, 1.30], z: .8 }],
+      [.5, 1, 1, { az: [34, 12], el: [6, 7], r: [.50, .66], z: .9, aim: [.45, -.10] }]] },
     { id: 'start', name: 'Start', word: '', road: 0xFCFCFB, light: 0, mat: [0, .3, 0, .3], form: 'wall', side: 'screen', film: 0, read: 4.6, fly: 'crane' },
     { id: 'footer', name: 'The end', word: '', road: 0x1B1B1F, light: 1, mat: [8, .85, .5, 1], form: 'wordmark', side: 'wide', film: 1.5, read: .3, fly: 'low', shots: [
       [0, 1, 0, { az: [-44, 0], el: [3, 9], r: [.72, 1.15], z: .7 }]] }
@@ -91,7 +91,7 @@
     rain: [[2100, -260, 0, 3.6], [.12, .8, 12, 0], [.66, .78, .98], [.82, .90, 1], 26000], maple: [[110, 80, 130, 15], [0, .8, 1, -70], [.92, .22, .08], [1, .58, .12], 1400],
     snow: [[80, 26, 70, 8], [0, .9, 1, -20], [.96, .97, 1], [.86, .91, 1], 2400]
   };
-  const CALLS = { kabuto: ['Kabuto', 'every part removable'], kumiko: ['Kumiko', 'joined without nails'], ogi: ['Ōgi', '365 ribs, each 1% longer'], kitsune: ['Kitsune', 'painted stroke by stroke'], taiko: ['Taiko', 'struck, it answers'], karakuri: ['Karakuri', 'nine wheels, one movement'], ryu: ['Ryū', 'never quite still'], garden: ['Karesansui', 'raked again every day'], katana: ['Iai', 'decided in the draw'], shinkansen: ['Shinkansen', 'on time, every time'], pagoda: ['Gojū-no-tō', 'five storeys that sway'], mizuhiki: ['Mizuhiki', 'a knot made to hold'], kendama: ['Kendama', 'big cup, small cup, spike'], maneki: ['Maneki-neko', 'come in, ask'], wordmark: ['KaiŹen', 'the same beads'] };
+  const CALLS = { koi: ['Koi', 'two, and one red sun'], tsuru: ['Orizuru', 'one sheet, many small folds'], ogi: ['Sensu', 'opens one percent more each day'], kumo: ['Kumo', 'drawn in one stroke'], asahi: ['Asahi', 'on time, every day'], fuji: ['Fuji', 'layer behind layer'], tobi: ['Tsuru', 'never quite still'], matsu: ['Matsu', 'shaped every season'], torii: ['Torii', 'you have arrived'], nagare: ['Nagare', 'moving all the time'], pagoda: ['Gojū-no-tō', 'five storeys that sway'], musubi: ['Musubi', 'one cord, made to hold'], ume: ['Ume', 'one blossom at a time'], sanmai: ['Sanmai', 'come in, ask'], wordmark: ['KaiŹen', 'the same beads'] };
   STOPS.forEach(s => { s.el = $('#' + s.id); s.c = rgb(s.road); s.inky = s.el.classList.contains('inky'); s.lines = $$('.tale span', s.el).map(e => e.textContent); s.way = s.el.querySelector('.tale [data-way]') ? s.lines.shift() : ''; });
   let at = 0; // the stop we are at, or heading for
 
@@ -99,8 +99,8 @@
 
   /* ================= engine ================= */
   const N = +params.get('n') || (mobile() || (navigator.hardwareConcurrency || 8) <= 4 ? CONFIG.particles.mobile : CONFIG.particles.desktop);
-  // the helmet opens the page, so it is built in the background while the graphics start up
-  const early = hero && new Promise(ok => { hero.onmessage = e => { ok(e.data.r); hero.terminate(); }; hero.onerror = () => { ok(null); hero.terminate(); }; hero.postMessage({ name: 'kabuto', n: N, masks: {} }); });
+  // the koi open the page, so it is built in the background while the graphics start up
+  const early = hero && new Promise(ok => { hero.onmessage = e => { ok(e.data.r); hero.terminate(); }; hero.onerror = () => { ok(null); hero.terminate(); }; hero.postMessage({ name: 'koi', n: N, masks: {} }); });
   let E = null;
   try { E = params.has('nogl') ? null : window.KZEngine($('#field'), { count: N, layers: LAYERS, width: innerWidth, height: innerHeight, small: mobile() }); } catch (e) { console.error(e); }
   root.classList.add(E ? 'gl' : 'nogl');
@@ -143,24 +143,24 @@
   /* ================= forms ================= */
   // ext: half extents to fit into the slot · ox, oy: where the middle of the form is · rot(t,P): resting pose · cap: where its label hangs
   const POSE = {
-    kabuto: { ext: [1.02, 1.27], oy: -.185, rot: t => [mix(-.10, .06, tilt), -.42 + Math.sin(t * .32) * .30, 0], tilt: .30, cap: [.50, .66] },
-    kumiko: { ext: [1.12, 1.02], oy: .035, rot: t => [.05, -.42 + Math.sin(t * .30) * .26, 0], tilt: .30, cap: [.55, .84] },
-    ogi: { ext: [.92, .92], rot: (t, P) => [-.06, -.30 + P * .22 + Math.sin(t * .3) * .05, 0], tilt: .16, foot: 1.03, cap: [.72, .60] },
-    kitsune: { ext: [.84, 1.05], oy: -.03, rot: t => [.03, -.24 + Math.sin(t * .42) * .36, Math.sin(t * .5) * .03], tilt: .35, foot: 1.06, cap: [.45, .92] },
-    taiko: { ext: [1.0, .94], oy: .17, rot: t => [.10, -.50 + Math.sin(t * .24) * .10, 0], tilt: .16, cap: [.55, .80] },
-    karakuri: { ext: [1.24, 1.12], rot: t => [.05, -.38 + Math.sin(t * .3) * .24, 0], tilt: .26, cap: [.80, .88] },
-    ryu: { ext: [1.10, 1.04], oy: 0, rot: t => [-.06, .16 + Math.sin(t * .3) * .16, 0], tilt: .25, foot: 1.02, cap: [.60, .80] },
-    garden: { ext: [1.28, 1.0], rot: () => [.62, 0, 0], tilt: .05, foot: .30, cap: [.55, .50] },
-    katana: { ext: [1.42, 1.02], ox: -.30, oy: -.22, rot: t => [.06, -.10 + Math.sin(t * .3) * .10, -1.0], tilt: .14, foot: 1.05, cap: [.70, .72] },
-    shinkansen: { ext: [.90, .62], ox: .30, oy: -.29, rot: t => [.13, -.36 + Math.sin(t * .2) * .03, 0], tilt: .08, foot: 1, cap: [.20, .60] },
-    pagoda: { ext: [.90, 1.08], oy: -.065, rot: t => [.10, .46 + Math.sin(t * .2) * .30, 0], tilt: .2, cap: [.12, .96] },
-    mizuhiki: { ext: [1.08, 1.04], oy: -.06, rot: t => [-.04, .22 + Math.sin(t * .4) * .30, 0], tilt: .3, foot: 1.05, cap: [.62, .78] },
-    kendama: { ext: [1.18, 1.12], oy: -.13, rot: t => [.10, -.16 + Math.sin(t * .3) * .16, 0], tilt: .25, foot: 1.02, cap: [.30, .82] },
-    maneki: { ext: [.80, 1.05], oy: .075, rot: t => [.05, .18 + Math.sin(t * .35) * .22, 0], tilt: .25, cap: [.55, .92] },
+    koi: { ext: [1.08, 1.08], rot: t => [mix(-.10, 0, tilt), -.26 + Math.sin(t * .32) * .24, 0], tilt: .28, foot: 1.03, cap: [.62, .78] },
+    tsuru: { ext: [1.12, .84], ox: .10, oy: -.13, rot: t => [.04, -.34 + Math.sin(t * .30) * .34, 0], tilt: .30, foot: 1.12, cap: [.72, .84] },
+    ogi: { ext: [1.48, 1.36], oy: -.18, rot: (t, P) => [-.04, -.24 + P * .20 + Math.sin(t * .3) * .06, 0], tilt: .18, foot: 1.01, cap: [.62, .72] },
+    kumo: { ext: [.76, 1.60], ox: -.10, oy: -.15, rot: t => [0, -.18 + Math.sin(t * .4) * .26, 0], tilt: .30, foot: 1.03, cap: [.62, .40] },
+    asahi: { ext: [1.16, .74], rot: t => [.02, -.20 + Math.sin(t * .34) * .16, 0], tilt: .24, foot: 1.30, cap: [.60, .96] },
+    fuji: { ext: [1.16, .74], rot: t => [.02, .20 + Math.sin(t * .30) * .16, 0], tilt: .24, foot: 1.30, cap: [.60, .96] },
+    tobi: { ext: [1.16, 1.0], rot: t => [.03, -.12 + Math.sin(t * .28) * .20, 0], tilt: .28, foot: 1.06, cap: [.60, .82] },
+    matsu: { ext: [1.16, .74], rot: t => [.02, -.20 + Math.sin(t * .32) * .16, 0], tilt: .24, foot: 1.30, cap: [.60, .96] },
+    torii: { ext: [1.09, 1.09], rot: t => [.02, -.16 + Math.sin(t * .3) * .18, 0], tilt: .24, foot: 1.01, cap: [.66, .78] },
+    nagare: { ext: [1.70, .84], rot: t => [.03, .14 + Math.sin(t * .34) * .14, 0], tilt: .20, foot: 1.35, cap: [.10, .82] },
+    pagoda: { ext: [1.20, 1.12], oy: -.03, rot: t => [.07, .02 + Math.sin(t * .2) * .24, 0], tilt: .2, foot: .99, cap: [.40, .92] },
+    musubi: { ext: [.96, 1.42], oy: .15, rot: t => [-.02, .12 + Math.sin(t * .4) * .28, 0], tilt: .3, foot: 1.02, cap: [.70, .84] },
+    ume: { ext: [1.06, 1.14], rot: t => [.02, -.10 + Math.sin(t * .3) * .20, 0], tilt: .25, foot: 1.01, cap: [.66, .84] },
+    sanmai: { ext: [.78, 1.18], oy: -.05, rot: t => [.02, .14 + Math.sin(t * .35) * .18, 0], tilt: .22, foot: 1.03, cap: [.80, .94] },
     wordmark: { ext: [1.03, .36], rot: t => [-.05, Math.sin(t * .4) * .08, 0], tilt: .16 }
   };
   const PITCH = {}; // spacing of the beads in each form, in its own units
-  E.wheels.set(window.KZShapes().WHEELS.flatMap(w => [w.x, w.y, w.w]));
+  E.wheels.set(window.KZShapes().BLOOM.flatMap(b => b.slice(0, 3))); // where the blossoms sit on their branch
 
   /* rasters the workers need: lettering */
   const mask = (text, font, w, accent) => {
@@ -175,11 +175,11 @@
   };
 
   const buildForms = masks => { // a small pool of workers, hero first
-    const side = { }, sz = { lamp: 15000, gate: 52000, wagasa: 32000, wheel: 9000 };
+    const side = { }, sz = { lamp: 17000, gate: 46000, fan: 26000, puff: 15000, bird: 13000 };
     for (const k in sz) for (let l = 0; l < 3; l++) side[k + ':' + l] = Math.round(sz[k] / [1, 3, 8][l] / (mobile() ? 2.4 : 1));
     const queue = [...LAYERS.slice(early ? 1 : 0, 2), ...Object.keys(side), ...LAYERS.slice(2, 16)], count = n => side[n] || N, hw = navigator.hardwareConcurrency || 4;
     return new Promise(done => {
-      let left = queue.length + (early ? 1 : 0); const got = (name, r) => { if (side[name]) E.prop(name, r); else { PITCH[name] = r.d; E.upload(name, r); } if (name === 'kabuto') begin(); if (!--left) done(); };
+      let left = queue.length + (early ? 1 : 0); const got = (name, r) => { if (side[name]) E.prop(name, r); else { PITCH[name] = r.d; E.upload(name, r); } if (name === 'koi') begin(); if (!--left) done(); };
       let url; try { url = workerURL(); } catch (e) { }
       const local = () => { const K = window.KZShapes(), step = () => { const n = queue.shift(); if (!n) return; got(n, K.build(n.split(':')[0], count(n), masks)); setTimeout(step, 30); }; step(); };
       const rest = () => {
@@ -189,7 +189,7 @@
         w.onmessage = e => { if (!e.data) return; got(e.data.name, e.data.r); next(); }; w.onerror = e => { console.error('form worker', e.message); }; next();
       }
       };
-      if (early) early.then(r => { got('kabuto', r || window.KZShapes().build('kabuto', N, masks)); rest(); }); else rest(); // the helmet first, with nothing competing
+      if (early) early.then(r => { got('koi', r || window.KZShapes().build('koi', N, masks)); rest(); }); else rest(); // the koi first, with nothing competing
     });
   };
 
@@ -299,10 +299,12 @@
     const put = (name, x, D, h, k, turn) => { const s = D - S; if (s < s0 || s > s1) return; const q = road(s), p = 1500 * E.cam.z / Math.max(120, Math.hypot(x + q.x - eye[0], q.y - eye[1], q.z - eye[2])); L.push({ name, at: [x, s, h, k], turn, lod: p > .80 ? 0 : p > .44 ? 1 : 2 }); };
     for (let k = Math.ceil((S + s0) / G); k <= (S + s1) / G; k++) for (const e of [-1, 1]) {
       const D = k * G, od = ((k % 3) + 3) % 3; put('lamp', e * (RW + 170 * U), D, 0, 96 * U, [0, 0, .3 * e, 0]);
-      if (od !== 1) put('wagasa', e * (RW + (od ? 330 : 400) * U), D + G * .5, 118 * U, 150 * U, [spin * .25 * e + S * .0016 * e, 1.12, -.35 * e, 0]);
-      else for (let j = 0; j < 3; j++) put('wheel', e * (RW + (250 + j * 105) * U), D + G * (.36 + j * .13), (150 + j * 34) * U, 62 * U, [-(spin * 1.1 + S * .011) - j, 0, -.22 * e, 1]);
+      const t = spin * .8 + k * 1.7 + e;
+      if (od === 0) put('fan', e * (RW + 350 * U), D + G * .5, (84 + 8 * Math.sin(t)) * U, 104 * U, [0, -.10, -.42 * e + .10 * Math.sin(t * .7), 0]);
+      else if (od === 2) put('puff', e * (RW + 370 * U), D + G * .5, (168 + 16 * Math.sin(t)) * U, 132 * U, [0, 0, -.35 * e + .22 * Math.sin(t * .6), 0]);
+      else for (let j = 0; j < 3; j++) put('bird', e * (RW + (250 + j * 125) * U), D + G * (.34 + j * .14), (150 + j * 62 + 15 * Math.sin(t * 1.4 + j * 2)) * U, 82 * U, [e * (1.25 + .22 * j) + .18 * Math.sin(t * .8 + j), .10 * Math.sin(t * 1.4 + j * 2 + 1), 0, 0]);
     }
-    for (let i = 0; i < STOPS.length - 1; i++) if (i !== 9 && i !== 10) put('gate', 0, (i + .5) * GAP, RW * .74, RW * 1.27, [(i % 2 ? 1 : -1) * (spin * .12 + S * .0009), 0, 0, 1]);
+    for (let i = 0; i < STOPS.length - 1; i++) if (i !== 9 && i !== 10) put('gate', 0, (i + .5) * GAP, 0, RW * 1.13, [0, 0, 0, 1]);
   };
 
   /* ================= input ================= */
@@ -326,7 +328,7 @@
   $('#sound').onclick = e => { const on = sound.toggle(); e.currentTarget.setAttribute('aria-pressed', on); if (on) sound.form(2); };
 
   /* ================= the frame loop ================= */
-  let introT = -1, last = 0, y = scrollY, vel = 0, forms = 0, lastForm = null, hud = '', S = 0, noteK = '', landed = '', beat = -1;
+  let introT = -1, last = 0, y = scrollY, vel = 0, forms = 0, lastForm = null, hud = '', S = 0, noteK = '', landed = '';
   const cur = $('#cursor'), fcta = $('#finalCta'), call = $('#call'), dock = $('#dock'), linesEl = $('#lines'), paths = $$('path', linesEl), dot = $('circle', linesEl), where = [$('#where b'), $('#where span')];
   const smooth = { p: 0, part: 0, curve: 0, draw: 0, ken: 0, fin: 0, word: 0, ride: 0, vel: 0, bend: 0, dip: 0, quake: 0, film: 0, air: 0, one: 0, sun: 0, mx: 0, my: 0, call: 0, line: 0 };
   const begin = () => { if (introT < 0) { introT = E.time; $('#load').classList.add('off'); setTimeout(E.learn, 60); } };
@@ -349,7 +351,7 @@
   };
   const place = (name, b, P, k) => {
     const c = POSE[name], s = b.s * (k || 1), q = c.rot(REDUCED ? 1.2 : E.time, P), ct = Math.cos(b.th), st = Math.sin(b.th), M = E.compose((c.ox || 0) * s, (c.oy || 0) * s, 0, s, q[0] + smooth.my * c.tilt * .6, q[1] + smooth.mx * c.tilt, q[2]);
-    return { name, M: mul(new Float32Array([1, 0, 0, 0, 0, ct, st, 0, 0, -st, ct, 0, b.c[0], b.c[1], b.c[2], 1]), M), P, size: s * (PITCH[name] || .01) * 1.80, box: [...b.c, b.ew, b.eh, c.cap || [.42, .78]] };
+    return { name, M: mul(new Float32Array([1, 0, 0, 0, 0, ct, st, 0, 0, -st, ct, 0, b.c[0], b.c[1], b.c[2], 1]), M), P, size: s * (PITCH[name] || .01) * 1.44, box: [...b.c, b.ew, b.eh, c.cap || [.42, .78]] };
   };
 
   /* ================= the camera =================
@@ -476,15 +478,15 @@
     let T = null, stag = .62, turb = 1, pad = null, bx = null;
     if (C.id === 'start' || (inFin && out < .30)) {
       if (fin < .50 && !out) { const zoom = mix(M ? 1.5 : 2.35, 1, ease(span(fin, .10, .40))); T = { name: 'wall', M: E.compose(smooth.mx * -10, smooth.my * 10 - (pre ? 1 - ease(span(pre, .5, 1)) : 0) * VH * .5, 0, zoom, 0, 0, 0), P: span(fin, 0, .34) * 1.15, size: zoom }; }
-      else { const r = Math.min(VW * (M ? .62 : .44), VH * .62); T = { name: 'sun', M: E.compose(0, 0, 0, r, -smooth.my * .10, smooth.mx * .12, 0), P: f('sun', ease(span(fin, .56, .80)), 5), size: r * (PITCH.sun || .0043) * 1.85 }; stag = .5; }
+      else { const r = Math.min(VW * (M ? .62 : .44), VH * .62); T = { name: 'sun', M: E.compose(0, 0, 0, r, -smooth.my * .10, smooth.mx * .12, 0), P: f('sun', ease(span(fin, .56, .80)), 5), size: r * (PITCH.sun || .0043) * 1.44 }; stag = .5; }
       if (!E.ready[T.name]) T = null;
     } else if (introT >= 0) {
       const n = C.id === 'services' ? $('button', rows[active]).dataset.shape : C.form; let P = 1;
       const seq = REDUCED ? 99 : E.A.name === n ? E.since : 0; // seconds this form has been up
-      if (n === 'ogi') P = cP; else if (n === 'kitsune') P = clamp((seq - .5) / 2.2, 0, 1.02); else if (n === 'katana') P = f('draw', ease(inn('arrive', .32, .56)), 9); else if (n === 'mizuhiki') P = clamp((seq - .3) / 2.8, 0, 1.02); else if (n === 'wordmark') P = f('word', 1.02, 1.1);
-      else if (n === 'kendama') P = f('ken', span(stp, .24, .42) + span(stp, .58, .76), 8);
-      else if (n === 'kabuto') P = f('part', C.i || REDUCED ? 0 : ease(span(p, .50, .82)), 8);
-      if (E.ready[n]) { bx = formBox(C, n); pad = [bx.x, bx.D, bx.r]; T = place(n, bx, P, n === 'kabuto' ? mix(1, .84, ease(span(P, 0, .8))) : 1); }
+      if (n === 'ogi') P = cP; else if (n === 'kumo') P = clamp((seq - .4) / 2.2, 0, 1.04); else if (n === 'torii') P = f('draw', ease(inn('arrive', .20, .44)), 9); else if (n === 'musubi') P = clamp((seq - .3) / 2.8, 0, 1.02); else if (n === 'wordmark') P = f('word', 1.02, 1.1);
+      else if (n === 'ume') P = f('ken', span(stp, .24, .42) + span(stp, .58, .76), 8);
+      else if (n === 'koi') P = f('part', C.i || REDUCED ? 0 : ease(span(p, .50, .82)), 8);
+      if (E.ready[n]) { bx = formBox(C, n); pad = [bx.x, bx.D, bx.r]; T = place(n, bx, P, n === 'koi' ? mix(1, .74, ease(span(P, 0, .8))) : 1); }
     }
     if (C.id !== 'footer') smooth.word = 0;
     R.pad.fill(0); if (pad) R.pad.set([pad[0], pad[1], pad[2], span(E.since, .2, 1.1) * tilt], 0);
@@ -493,10 +495,10 @@
     E.stag = REDUCED ? 0 : stag * (C.id === 'services' && cine > .5 ? .55 : 1); E.turb = REDUCED ? 0 : turb; E.k = REDUCED ? 400 : 40;
     E.target(T); const name = T ? T.name : null; if (name !== lastForm) { if (name) { forms++; $('#visits').textContent = forms; sound.form(LAYERS.indexOf(name)); } lastForm = name; if (REDUCED) E.snap = 1; }
     E.ink = lightRoad ? INKD : INKL;
-    if (pad && !REDUCED) { if (landed !== name && E.since > .95) { landed = name; E.pulse(pad[0], pad[1], .8); } if (name === 'taiko' && E.since > 1) { const q = E.time * .62, b = (q % 1) * 8, k = Math.floor(q) * 5 + [0, 2, 4, 5, 6].filter(v => v <= b).length; if (k !== beat) { if (beat >= 0) { E.pulse(pad[0], pad[1], .6); sound.drum(.7); } beat = k; } } else beat = -1; } if (landed !== name) landed = '';
+    if (pad && !REDUCED) { if (landed !== name && E.since > .95) { landed = name; E.pulse(pad[0], pad[1], .8); } } if (landed !== name) landed = '';
     E.dim = mix(E.dim, name === 'sun' ? mix(1.12, .92, ease(span(fin, .78, .90))) : 1, .2);
 
-    /* --- the red bead: asleep in the helmet, then always a little ahead --- */
+    /* --- the red bead: asleep in the sun, then always a little ahead --- */
     {
       const w = E.time, q = E.one, atTop = A.id === 'top' && !t, hide = REDUCED || introT < 0 || at >= 10 || (atTop && p < .70); let g = [RW * .30 * Math.sin(S / (430 * U)), (46 + 150 * Math.abs(Math.sin(S / (300 * U)))) * U, 420 * U];
       if (bx) { // round the form when there is one, ahead on the road when there is not
